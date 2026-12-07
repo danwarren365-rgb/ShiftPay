@@ -1338,7 +1338,8 @@ const backupKeys = [
   'shiftpayNetSettings',
   'shiftpayPayday',
   'shiftpayTheme',
-  'shiftpayPaydayRules'
+  'shiftpayPaydayRules',
+  'shiftpayPeriodRules'
 ];
 
 const backupCard = document.createElement('div');
@@ -1507,10 +1508,10 @@ $('backupFile').addEventListener('change', async event => {
 });
 
 document.querySelector('footer').innerHTML =
-  'ShiftPay | Version 1.7<br>Your data stays in this browser';
+  'ShiftPay | Version 1.8<br>Your data stays in this browser';
 
 $('settingsPage').lastElementChild
-  .querySelector('p').textContent = 'Version 1.7';
+  .querySelector('p').textContent = 'Version 1.8';
 </script>
 <style>
 .day.overtime,body.light .day.overtime{background:#0369a1;color:white}.day.sick,body.light .day.sick{background:#be123c;color:white}
@@ -1552,6 +1553,23 @@ if(!store('shiftpayPaydayRules',s)){status.textContent='Unable to save.';return}
 updatePayday=function(){let t=pdToday(),r=pdNext(paydaySettings,t),days=r?r.actual-t:null;$('paydayCountdown').textContent=days===null?(paydaySettings.cycle==='manual'&&paydaySettings.anchor?'Update your payday':'Choose your payday'):days===0?'Payday today!':days+' day'+(days===1?'':'s')+' until payday';$('paydayDate').textContent=r?new Date(r.actual*DAYMS).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}):''};
 const paydayLink=document.createElement('button');paydayLink.className='full secondary';paydayLink.textContent='Payday settings';paydayLink.onclick=()=>{openApp('net');paydayCard.scrollIntoView({behavior:'smooth'})};$('settingsPage').children[1].appendChild(paydayLink);
 updatePayday();refreshHome();setInterval(()=>{updatePayday();if(!$('homePage').classList.contains('hidden'))refreshHome()},60000);
+
+</script>
+<script>
+const periodCard=document.createElement('div');periodCard.className='card';
+periodCard.innerHTML=`<h2>Payroll periods</h2><p class="muted">Choose the dates your employer uses to calculate wages. Cut-off dates are inclusive and independent of payday.</p><label for="periodCycle">Payroll cycle</label><select id="periodCycle"><option value="monthly">Monthly</option><option value="7">Weekly</option><option value="14">Fortnightly</option><option value="28">Four-weekly</option></select><div id="periodMonthly"><label for="periodDay">Monthly cut-off day (1–31)</label><input id="periodDay" type="number" min="1" max="31" value="31"></div><div id="periodAnchor"><label for="periodEnd">Known regular period end date</label><input id="periodEnd" type="date"></div><button class="full" onclick="savePeriod()">Save payroll settings</button><p id="periodStatus" role="status"></p><div class="monthbar"><button aria-label="Previous pay period" onclick="movePeriod(-1)">&#10094;</button><strong id="periodLabel" style="text-align:center"></strong><button aria-label="Next pay period" onclick="movePeriod(1)">&#10095;</button></div><button class="full secondary" onclick="periodOffset=0;renderPeriod()">Current period</button><div class="total" id="periodGross"></div><div class="muted">Estimated gross for selected period</div><div class="result"><span>Basic / paid leave earnings</span><strong id="periodBasic"></strong></div><div class="result"><span>Overtime earnings</span><strong id="periodOTPay"></strong></div><div class="result"><span>Shift premiums</span><strong id="periodPremium"></strong></div><div class="result"><span>Paid hours</span><strong id="periodHours"></strong></div><div class="result"><span>Overtime hours</span><strong id="periodOTHours"></strong></div><button class="full" onclick="estimatePeriod()">Estimate take-home for this period</button><p class="muted">Includes saved shifts only, using current pay rates and any individual overtime multiplier. Overnight shifts count on their start date. This is not a confirmed payslip or a guarantee of which payday includes these shifts.</p>`;
+$('netPage').insertBefore(periodCard,$('netPage').firstChild.nextSibling);
+let periodRules=read('shiftpayPeriodRules',{cycle:'monthly',day:31,anchor:''});let periodOffset=0;
+function periodBounds(s,t,offset=0){if(s.cycle==='monthly'){let d=new Date(t*DAYMS),y=d.getUTCFullYear(),m=d.getUTCMonth();let end=(i)=>Math.min(pdDate(y,m+i,s.day),pdDate(y,m+i+1,0));let i=t>end(0)?1:0;i+=offset;return {start:end(i-1)+1,end:end(i)}}let a=pdParse(s.anchor),n=Number(s.cycle);if(!Number.isFinite(a)||![7,14,28].includes(n))return null;let end=a+(Math.ceil((t-a)/n)+offset)*n;return {start:end-n+1,end}}
+function periodFields(){let monthly=$('periodCycle').value==='monthly';$('periodMonthly').classList.toggle('hidden',!monthly);$('periodAnchor').classList.toggle('hidden',monthly)}
+$('periodCycle').value=periodRules.cycle;$('periodDay').value=periodRules.day||31;$('periodEnd').value=periodRules.anchor||pdISO(pdToday());$('periodCycle').onchange=periodFields;periodFields();
+function savePeriod(){let s={cycle:$('periodCycle').value,day:Number($('periodDay').value),anchor:$('periodEnd').value};if(s.cycle==='monthly'?(!Number.isInteger(s.day)||s.day<1||s.day>31):!Number.isFinite(pdParse(s.anchor))){$('periodStatus').textContent='Enter a valid cut-off date.';return}if(!store('shiftpayPeriodRules',s))return;periodRules=s;periodOffset=0;$('periodStatus').textContent='Payroll settings saved.';renderPeriod()}
+function movePeriod(n){periodOffset=Math.max(-120,Math.min(120,periodOffset+n));renderPeriod()}
+function periodTotals(){let b=periodBounds(periodRules,pdToday(),periodOffset),r={basic:0,ot:0,premium:0,hours:0,otHours:0,gross:0};if(!b)return {b,r};for(let [key,s] of Object.entries(shifts)){if(key<pdISO(b.start)||key>pdISO(b.end)||s.type==='Off')continue;r.basic+=(s.hours-s.ot)*settings.rate;r.ot+=s.ot*settings.rate*(s.multiplier??settings.multiplier);r.premium+=s.premium;r.hours+=s.hours;r.otHours+=s.ot;r.gross+=shiftPay(s)}return {b,r}}
+function renderPeriod(){let {b,r}=periodTotals();let fmt=d=>new Date(d*DAYMS).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});$('periodLabel').textContent=b?fmt(b.start)+' – '+fmt(b.end):'Set payroll dates';for(let [id,v] of Object.entries({periodGross:r.gross,periodBasic:r.basic,periodOTPay:r.ot,periodPremium:r.premium}))$(id).textContent=money(v);$('periodHours').textContent=Number(r.hours.toFixed(2));$('periodOTHours').textContent=Number(r.otHours.toFixed(2))}
+function estimatePeriod(){let {b,r}=periodTotals();if(!b)return;$('netFrequency').value=({monthly:'12','7':'52','14':'26','28':'13'})[periodRules.cycle];$('netGross').value=r.gross.toFixed(2);calculateNet();$('netGross').closest('.card').scrollIntoView({behavior:'smooth'})}
+const periodOpenApp=openApp;openApp=function(page){periodOpenApp(page);if(page==='net')renderPeriod()};showPage=openApp;
+const periodLink=document.createElement('button');periodLink.className='full secondary';periodLink.textContent='Payroll periods';periodLink.onclick=()=>{openApp('net');periodCard.scrollIntoView({behavior:'smooth'})};$('settingsPage').children[1].appendChild(periodLink);renderPeriod();
 
 </script>
 </body>
