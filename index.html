@@ -601,5 +601,230 @@ calculate();
 renderCalendar();
 loadShift();
 </script>
+  
+<script>
+const netPage = document.createElement('section');
+netPage.id = 'netPage';
+netPage.className = 'hidden';
+
+netPage.innerHTML = `
+<div class="card">
+<h2>Take-home pay calculator</h2>
+<p class="muted">Tax year 2026/27 — England, Wales and Northern Ireland.</p>
+
+<label>Pay frequency</label>
+<select id="netFrequency">
+<option value="12">Monthly</option>
+<option value="52">Weekly</option>
+<option value="26">Fortnightly</option>
+<option value="13">Four-weekly</option>
+</select>
+
+<label>Gross pay per period (£)</label>
+<input type="number" id="netGross" value="2280" min="0" step="0.01">
+
+<button class="full secondary" onclick="useCalendarPay()">Use calendar monthly earnings</button>
+
+<label>Annual tax-free allowance (£)</label>
+<input type="number" id="netAllowance" value="12570" min="0">
+
+<label>Pension contribution (% of gross pay)</label>
+<input type="number" id="netPension" value="0" min="0" max="100">
+
+<label>Pension deduction method</label>
+<select id="netPensionType">
+<option value="after">After tax</option>
+<option value="before">Before income tax</option>
+<option value="sacrifice">Salary sacrifice</option>
+</select>
+
+<label>Student loan</label>
+<select id="netLoan">
+<option value="0">None</option>
+<option value="26900">Plan 1</option>
+<option value="29385">Plan 2</option>
+<option value="33795">Plan 4</option>
+<option value="25000">Plan 5</option>
+</select>
+
+<label class="check">
+<input type="checkbox" id="netPostgrad">
+Postgraduate loan
+</label>
+
+<label>Other after-tax deductions (£)</label>
+<input type="number" id="netOther" value="0" min="0">
+
+<button class="full" onclick="calculateNet()">Calculate take-home pay</button>
+<p id="netError" class="error"></p>
+</div>
+
+<div class="card">
+<div class="muted">Estimated take-home pay per period</div>
+<div class="total" id="netTotal">£0.00</div>
+
+<div class="result"><span>Gross pay</span><strong id="netGrossResult"></strong></div>
+<div class="result"><span>Income Tax</span><strong id="netTaxResult"></strong></div>
+<div class="result"><span>National Insurance</span><strong id="netNIResult"></strong></div>
+<div class="result"><span>Pension</span><strong id="netPensionResult"></strong></div>
+<div class="result"><span>Student loans</span><strong id="netLoanResult"></strong></div>
+<div class="result"><span>Other deductions</span><strong id="netOtherResult"></strong></div>
+
+<p class="muted">Estimated figures only. Assumes consistent earnings, standard employee National Insurance category A and no other taxable income. Scottish tax rates and cumulative PAYE adjustments are not supported.</p>
+
+<a style="color:#34d399" href="https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2026-to-2027">HMRC tax rates and thresholds</a>
+</div>
+
+<div class="card">
+<h2>Payday countdown</h2>
+<label>Next payday</label>
+<input type="date" id="nextPayday">
+<button class="full" onclick="savePayday()">Save payday</button>
+<div class="total" id="paydayCountdown"></div>
+</div>
+`;
+
+document.querySelector('main').appendChild(netPage);
+
+const netTab = document.createElement('button');
+netTab.id = 'netTab';
+netTab.textContent = 'Take-home';
+netTab.onclick = () => showPage('net');
+document.querySelector('nav').appendChild(netTab);
+
+showPage = function(page) {
+['calendar','pay','planner','net'].forEach(p => {
+$(p+'Page').classList.toggle('hidden',p!==page);
+$(p+'Tab').classList.toggle('active',p===page);
+});
+window.scrollTo(0,0);
+};
+
+function useCalendarPay(){
+let prefix=year+'-'+String(month+1).padStart(2,'0')+'-';
+let total=Object.entries(shifts)
+.filter(([key])=>key.startsWith(prefix))
+.reduce((sum,[key,s])=>sum+shiftPay(s),0);
+$('netFrequency').value='12';
+$('netGross').value=total.toFixed(2);
+calculateNet();
+}
+
+function calculateNet(){
+let gross=Number($('netGross').value);
+let periods=Number($('netFrequency').value);
+let allowance=Number($('netAllowance').value);
+let pensionRate=Number($('netPension').value);
+let other=Number($('netOther').value);
+let method=$('netPensionType').value;
+let loan=Number($('netLoan').value);
+
+if(![gross,allowance,pensionRate,other].every(Number.isFinite) ||
+gross<0 || allowance<0 || pensionRate<0 ||
+pensionRate>100 || other<0){
+$('netError').textContent='Please check your entered amounts.';
+return;
+}
+
+$('netError').textContent='';
+
+const round=n=>Math.round(n*100)/100;
+const pension=round(gross*pensionRate/100);
+
+let taxableGross=gross;
+let niGross=gross;
+
+if(method==='before'||method==='sacrifice'){
+taxableGross-=pension;
+}
+
+if(method==='sacrifice'){
+niGross-=pension;
+}
+
+let annual=taxableGross*periods;
+let adjustedAllowance=Math.max(0,allowance-Math.max(0,annual-100000)/2);
+let taxable=Math.max(0,annual-adjustedAllowance);
+
+let tax=round((
+Math.min(taxable,37700)*0.20+
+Math.min(Math.max(0,taxable-37700),87440)*0.40+
+Math.max(0,taxable-125140)*0.45
+)/periods);
+
+let weeks=52/periods;
+let lower=periods===12?1048:242*weeks;
+let upper=periods===12?4189:967*weeks;
+
+let ni=round(
+Math.max(0,Math.min(niGross,upper)-lower)*0.08+
+Math.max(0,niGross-upper)*0.02
+);
+
+let student=loan>0?
+Math.floor(Math.max(0,niGross-loan/periods)*0.09):0;
+
+let postgrad=$('netPostgrad').checked?
+Math.floor(Math.max(0,niGross-21000/periods)*0.06):0;
+
+let loans=student+postgrad;
+let net=gross-tax-ni-pension-loans-other;
+
+$('netTotal').textContent=money(net);
+$('netGrossResult').textContent=money(gross);
+$('netTaxResult').textContent=money(tax);
+$('netNIResult').textContent=money(ni);
+$('netPensionResult').textContent=money(pension);
+$('netLoanResult').textContent=money(loans);
+$('netOtherResult').textContent=money(other);
+
+let data={};
+['netGross','netFrequency','netAllowance',
+'netPension','netPensionType','netLoan','netOther']
+.forEach(id=>data[id]=$(id).value);
+data.postgrad=$('netPostgrad').checked;
+store('shiftpayNetSettings',data);
+}
+
+function savePayday(){
+let date=$('nextPayday').value;
+store('shiftpayPayday',date);
+updatePayday();
+}
+
+function updatePayday(){
+let date=$('nextPayday').value;
+if(!date){
+$('paydayCountdown').textContent='Choose your payday';
+return;
+}
+let now=new Date();
+let current=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+let target=Date.parse(date+'T00:00:00Z');
+let days=Math.round((target-current)/86400000);
+
+$('paydayCountdown').textContent=
+days<0?'Update your payday':
+days===0?'Payday today!':
+days+' day'+(days===1?'':'s')+' until payday';
+}
+
+let netSaved=read('shiftpayNetSettings',{});
+Object.keys(netSaved).forEach(id=>{
+if(id==='postgrad'){
+$('netPostgrad').checked=netSaved[id];
+}else if($(id)){
+$(id).value=netSaved[id];
+}
+});
+
+$('nextPayday').value=read('shiftpayPayday','');
+
+document.querySelector('footer').innerHTML=
+'ShiftPay | Version 1.3<br>Data saved on this device';
+
+calculateNet();
+updatePayday();
+</script>
 </body>
 </html>
