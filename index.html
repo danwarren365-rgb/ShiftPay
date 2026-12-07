@@ -1786,5 +1786,187 @@ document.querySelector('footer').innerHTML=
 refreshPayChart();
 openApp('home');
 </script>
+
+<script>
+const backupKeys = [
+  'shiftpayShifts',
+  'shiftpaySettings',
+  'shiftpayTemplates',
+  'shiftpayNetSettings',
+  'shiftpayPayday',
+  'shiftpayTheme'
+];
+
+const backupCard = document.createElement('div');
+backupCard.className = 'card';
+
+backupCard.innerHTML = `
+<h2>Backup & restore</h2>
+<p class="muted">
+Keep your shifts, earnings and preferences safe.
+</p>
+
+<button class="full" onclick="exportBackup()">
+Export backup
+</button>
+
+<button class="full secondary"
+onclick="document.getElementById('backupFile').click()">
+Restore backup
+</button>
+
+<input type="file" id="backupFile"
+accept=".json,application/json"
+style="display:none">
+
+<p class="muted">
+Backups contain your personal work and pay information.
+Keep them somewhere safe.
+</p>
+
+<p id="backupStatus" role="status"></p>
+`;
+
+$('settingsPage').insertBefore(
+  backupCard,
+  $('settingsPage').lastElementChild
+);
+
+function exportBackup() {
+  try {
+    const data = {};
+
+    backupKeys.forEach(key => {
+      const value = localStorage.getItem(key);
+      if (value !== null) data[key] = value;
+    });
+
+    const backup = {
+      app: 'ShiftPay',
+      version: 1,
+      exported: new Date().toISOString(),
+      data: data
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(backup, null, 2)],
+      {type: 'application/json'}
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'ShiftPay-backup-' +
+      new Date().toISOString().slice(0,10) + '.json';
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+    $('backupStatus').textContent =
+      'Backup export requested. Check your downloads.';
+  } catch(error) {
+    $('backupStatus').textContent =
+      'Unable to export backup.';
+  }
+}
+
+$('backupFile').addEventListener('change', async event => {
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  try {
+    if (file.size > 5000000) {
+      throw new Error('File too large');
+    }
+
+    const backup = JSON.parse(await file.text());
+
+    if (
+      backup.app !== 'ShiftPay' ||
+      backup.version !== 1 ||
+      !backup.data ||
+      typeof backup.data !== 'object' ||
+      Array.isArray(backup.data)
+    ) {
+      throw new Error('Invalid backup');
+    }
+
+    const entries = Object.entries(backup.data);
+
+    if (!entries.length) {
+      throw new Error('Empty backup');
+    }
+
+    for (const [key, value] of entries) {
+      if (!backupKeys.includes(key) ||
+          typeof value !== 'string') {
+        throw new Error('Invalid backup data');
+      }
+
+      const parsed = JSON.parse(value);
+
+      if (key === 'shiftpayTheme') {
+        if (!['dark','light'].includes(parsed)) {
+          throw new Error('Invalid theme');
+        }
+      } else if (key === 'shiftpayPayday') {
+        if (typeof parsed !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(parsed)) {
+          throw new Error('Invalid payday');
+        }
+      } else if (!parsed ||
+                 typeof parsed !== 'object' ||
+                 Array.isArray(parsed)) {
+        throw new Error('Invalid settings');
+      }
+    }
+
+    if (!confirm(
+      'Restore this backup? Matching saved data will be replaced. Export your current data first.'
+    )) return;
+
+    const previous = {};
+
+    entries.forEach(([key]) => {
+      previous[key] = localStorage.getItem(key);
+    });
+
+    try {
+      entries.forEach(([key,value]) => {
+        localStorage.setItem(key,value);
+      });
+    } catch(error) {
+      Object.entries(previous).forEach(([key,value]) => {
+        if (value === null) {
+          localStorage.removeItem(key);
+        } else {
+          localStorage.setItem(key,value);
+        }
+      });
+      throw error;
+    }
+
+    alert('Backup restored. ShiftPay will now reload.');
+    location.reload();
+
+  } catch(error) {
+    $('backupStatus').textContent =
+      'Unable to restore this backup. Please check the file.';
+  } finally {
+    event.target.value = '';
+  }
+});
+
+document.querySelector('footer').innerHTML =
+  'ShiftPay | Version 1.5<br>Your data stays in this browser';
+
+$('settingsPage').lastElementChild
+  .querySelector('p').textContent = 'Version 1.5';
+</script>
 </body>
 </html>
