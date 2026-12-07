@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>try{window.shiftpayExistingBeforeInit=Object.keys(localStorage).some(k=>k.startsWith("shiftpay"))}catch(e){window.shiftpayExistingBeforeInit=true}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShiftPay - Shift & Earnings Planner</title>
@@ -1594,6 +1595,27 @@ const legend=document.createElement('span');legend.textContent='BH = Bank holida
 renderCalendar();document.querySelector('footer').innerHTML='ShiftPay | Version 1.9<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 1.9';
 })();
 
+</script>
+<script>
+(()=>{
+const key='shiftpaySetupV2';backupKeys.push(key);
+const existing=window.shiftpayExistingBeforeInit;
+const groups=[[],['rate','hours'],['multiplier','overtime','premium'],['payCycle','nextPayday','payMonthDay','payAdjust','periodCycle','periodDay','periodEnd'],['netAllowance','netPension','netPensionType','netLoan','netPostgrad','netOther'],['leaveUnit','leaveAllowance','leaveStart','leaveExcludeBH'],[]];
+const titles=['Welcome to ShiftPay','Your basic pay','Overtime and premiums','Payday and payroll','Tax and pension','Annual leave','Ready to go'];
+const descriptions=['Your work. Your money. Your future. Set up your work and pay in a few simple steps.','Enter your hourly rate and contracted weekly hours.','Set your usual overtime multiplier and optional weekly overtime and premium estimates.','Payday is when you receive money; payroll cut-off is when earnings are counted. Leave manual payday blank if unknown.','Use your own tax allowance and pension method. Estimates are not confirmed payslips.','Enter your employer’s allowance, or leave it blank to set later.','Your settings will be saved when you finish. Add shifts in Calendar or generate them in Planner.'];
+const dialog=document.createElement('dialog');dialog.id='setupWizard';dialog.style.cssText='width:min(92vw,520px);max-height:85dvh;overflow:auto;background:var(--app-card);color:var(--app-text);border:1px solid var(--app-border);border-radius:20px;padding:20px;box-sizing:border-box';dialog.innerHTML='<p id="setupProgress" class="muted"></p><h2 id="setupTitle"></h2><p id="setupDescription"></p><div id="setupFields"></div><p id="setupError" role="alert" class="error"></p><button class="full" id="setupNext"></button><button class="full secondary" id="setupBack">Back</button><button class="full secondary" id="setupSkip">Skip setup</button>';document.body.appendChild(dialog);
+let step=0,draft={};const ids=groups.flat();
+function snapshot(){return Object.fromEntries(ids.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))}
+function visible(id){let c=draft.payCycle,p=draft.periodCycle;return id==='nextPayday'?['manual','7','14','28'].includes(c):id==='payMonthDay'?c==='monthly':id==='payAdjust'? !['manual','last'].includes(c):id==='periodDay'?p==='monthly':id==='periodEnd'?p!=='monthly':true}
+function render(){ $('setupProgress').textContent=`Step ${step+1} of 7`; $('setupTitle').textContent=titles[step];$('setupDescription').textContent=descriptions[step];$('setupError').textContent='';$('setupFields').replaceChildren();for(const id of groups[step]){if(!visible(id))continue;const original=$(id),label=document.createElement('label'),input=original.cloneNode(true);input.id='setup_'+id;input.removeAttribute('onchange');input.removeAttribute('oninput');label.htmlFor=input.id;label.textContent=({rate:'Hourly pay (£)',hours:'Contracted weekly hours',multiplier:'Overtime multiplier',overtime:'Typical weekly overtime hours',premium:'Typical weekly premium (£)',nextPayday:'Known regular payday / manual date',periodEnd:'Known payroll period end',netPostgrad:'Postgraduate loan',leaveExcludeBH:'Exclude standard England & Wales bank holidays'})[id]||document.querySelector(`label[for="${id}"]`)?.textContent||id;if(input.type==='checkbox')input.checked=draft[id];else input.value=draft[id];input.addEventListener('input',()=>{draft[id]=input.type==='checkbox'?input.checked:input.value});if(['payCycle','periodCycle'].includes(id))input.addEventListener('change',render);$('setupFields').append(label,input)}$('setupNext').textContent=step===6?'Finish setup':step===0?'Get started':'Continue';$('setupBack').hidden=step===0;dialog.scrollTop=0}
+function validate(){for(const id of groups[step]){if(!visible(id))continue;let el=$('setup_'+id);if(!el)continue;if(el.type==='number'&&!(id==='leaveAllowance'&&el.value==='')&&(el.value===''||!el.checkValidity()))return 'Please check '+el.previousElementSibling.textContent+'.';if(el.type==='date'&&!el.value&&!(id==='nextPayday'&&draft.payCycle==='manual'))return 'Please enter a date.'}return ''}
+function close(){dialog.close();openApp('home')}
+function finish(){try{for(const id of ids){let el=$(id);if(el.type==='checkbox')el.checked=draft[id];else el.value=draft[id]}calculate();pdFields();periodFields();if(draft.payCycle!=='manual'||draft.nextPayday){savePayday();if($('paydayStatus').textContent!=='Payday settings saved.')throw Error('Check payday settings.')}savePeriod();if($('periodStatus').textContent!=='Payroll settings saved.')throw Error('Check payroll settings.');$('netFrequency').value=({monthly:'12','7':'52','14':'26','28':'13'})[draft.periodCycle];calculateNet();if(draft.leaveAllowance!==''){$('leaveSave').click();if($('leaveStatus').textContent!=='Holiday settings saved.')throw Error('Check annual leave settings.')}if(!store(key,{complete:true}))throw Error('Unable to save setup status.');close()}catch(e){$('setupError').textContent=e.message+' Some settings may already have been saved.'}}
+$('setupNext').onclick=()=>{let error=validate();if(error){$('setupError').textContent=error;return}if(step===6)finish();else{step++;render()}};$('setupBack').onclick=()=>{if(step>0){step--;render()}};$('setupSkip').onclick=()=>{store(key,{complete:true});close()};dialog.addEventListener('cancel',e=>{e.preventDefault();$('setupSkip').click()});
+function start(){draft=snapshot();step=0;render();dialog.showModal()}
+const button=document.createElement('button');button.className='full secondary';button.textContent='Run setup wizard';button.onclick=start;$('settingsPage').children[1].appendChild(button);
+document.querySelector('footer').innerHTML='ShiftPay | Version 2.0<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 2.0';if(!existing&&!read(key,null))start();
+})();
 </script>
 </body>
 </html>
