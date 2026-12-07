@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShiftPay - Your Work. Your Money.</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: #f8fafc;
+}
+header {
+  padding: 24px;
+  border-bottom: 1px solid #334155;
+}
+.logo {
+  font-size: 30px;
+  font-weight: bold;
+}
+.logo span { color: #34d399; }
+.subtitle {
+  color: #94a3b8;
+  font-size: 14px;
+  margin-top: 6px;
+}
+main {
+  max-width: 600px;
+  margin: auto;
+  padding: 18px;
+}
+.card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+h2 {
+  margin-top: 0;
+  font-size: 19px;
+}
+label {
+  display: block;
+  margin: 16px 0 8px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+input, select {
+  width: 100%;
+  padding: 13px;
+  background: #0f172a;
+  color: white;
+  border: 1px solid #475569;
+  border-radius: 9px;
+  font-size: 16px;
+}
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 20px;
+  background: #34d399;
+  color: #052e26;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.total {
+  font-size: 36px;
+  color: #34d399;
+  font-weight: bold;
+  margin: 10px 0;
+}
+.result {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid #334155;
+}
+.small {
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Shift<span>Pay</span></div>
+  <div class="subtitle">Your work. Your money. Your future.</div>
+</header>
+
+<main>
+
+<section class="card">
+  <h2>Your work details</h2>
+
+  <label for="rate">Hourly pay (£)</label>
+  <input type="number" id="rate" value="15" min="0" step="0.01">
+
+  <label for="hours">Contracted weekly hours</label>
+  <input type="number" id="hours" value="40" min="0" step="0.5">
+
+  <label for="overtime">Weekly overtime hours</label>
+  <input type="number" id="overtime" value="0" min="0" step="0.5">
+
+  <label for="multiplier">Overtime rate</label>
+  <select id="multiplier">
+    <option value="1">Standard rate</option>
+    <option value="1.25">Time and a quarter</option>
+    <option value="1.5" selected>Time and a half</option>
+    <option value="2">Double time</option>
+  </select>
+
+  <label for="premium">Additional weekly shift premium (£)</label>
+  <input type="number" id="premium" value="0" min="0" step="0.01">
+
+  <button onclick="calculate()">Calculate earnings</button>
+  <p id="error" role="alert"></p>
+</section>
+
+<section class="card" aria-live="polite">
+  <div class="subtitle">Estimated gross monthly pay</div>
+  <div class="total" id="monthly">£0.00</div>
+
+  <div class="result">
+    <span>Basic weekly pay</span>
+    <strong id="basic">£0.00</strong>
+  </div>
+
+  <div class="result">
+    <span>Weekly overtime pay</span>
+    <strong id="extra">£0.00</strong>
+  </div>
+
+  <div class="result">
+    <span>Total weekly pay</span>
+    <strong id="weekly">£0.00</strong>
+  </div>
+
+  <div class="result">
+    <span>Annual gross pay</span>
+    <strong id="annual">£0.00</strong>
+  </div>
+
+  <p class="small">
+    Estimates assume consistent weekly earnings over
+    52 weeks. Figures are before tax, National
+    Insurance, pension and other deductions.
+  </p>
+</section>
+
+<section class="card">
+  <h2>Coming soon</h2>
+  <p>📅 Personal shift calendar</p>
+  <p>💷 UK take-home pay calculator</p>
+  <p>⏱️ Overtime tracker</p>
+  <p>🏖️ Holiday entitlement tracker</p>
+  <p>📊 Monthly earnings history</p>
+</section>
+
+</main>
+
+<footer>ShiftPay | Version 1.0</footer>
+
+<script>
+function money(value) {
+  return value.toLocaleString('en-GB', {
+    style: 'currency',
+    currency: 'GBP'
+  });
+}
+
+function calculate() {
+  const fields = ['rate', 'hours', 'overtime', 'multiplier', 'premium'];
+  const values = fields.map(id =>
+    Number(document.getElementById(id).value)
+  );
+
+  if (values.some(v => !Number.isFinite(v) || v < 0)) {
+    document.getElementById('error').textContent =
+      'Please enter valid positive or zero amounts.';
+    return;
+  }
+
+  document.getElementById('error').textContent = '';
+
+  const [rate, hours, overtime, multiplier, premium] = values;
+
+  const basic = rate * hours;
+  const extra = rate * overtime * multiplier;
+  const weekly = basic + extra + premium;
+  const annual = weekly * 52;
+  const monthly = annual / 12;
+
+  document.getElementById('basic').textContent = money(basic);
+  document.getElementById('extra').textContent = money(extra);
+  document.getElementById('weekly').textContent = money(weekly);
+  document.getElementById('monthly').textContent = money(monthly);
+  document.getElementById('annual').textContent = money(annual);
+}
+
+calculate();
+</script>
+
+</body>
+</html>
