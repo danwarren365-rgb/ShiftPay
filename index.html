@@ -5,7 +5,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShiftPay - Shift & Earnings Planner</title>
-<style>
+
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0b1120">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => console.log('ShiftPay offline ready'))
+      .catch(error => console.error(error));
+  });
+}
+</script>
+  <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0f172a;color:#f8fafc;font-family:Arial,sans-serif}
 header{padding:24px;border-bottom:1px solid #334155}
