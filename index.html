@@ -1572,5 +1572,28 @@ const periodOpenApp=openApp;openApp=function(page){periodOpenApp(page);if(page==
 const periodLink=document.createElement('button');periodLink.className='full secondary';periodLink.textContent='Payroll periods';periodLink.onclick=()=>{openApp('net');periodCard.scrollIntoView({behavior:'smooth'})};$('settingsPage').children[1].appendChild(periodLink);renderPeriod();
 
 </script>
+<script>
+(()=>{
+const key='shiftpayLeaveRules';backupKeys.push(key);
+let rules=read(key,null),offset=0;
+const card=document.createElement('div');card.className='card';card.id='annualLeaveCard';
+card.innerHTML=`<h2>Annual leave tracker</h2><p class="muted">Enter your employer's annual allowance. Saved paid holidays count towards it unless excluded below.</p><label for="leaveUnit">Allowance unit</label><select id="leaveUnit"><option value="days">Days</option><option value="hours">Hours</option></select><label for="leaveAllowance">Annual entitlement</label><input id="leaveAllowance" type="number" min="0" step="0.25" placeholder="Enter allowance"><label for="leaveStart">Holiday year start date</label><input id="leaveStart" type="date"><label class="check"><input id="leaveExcludeBH" type="checkbox" checked>Exclude standard England & Wales bank holidays from allowance</label><button class="full" id="leaveSave">Save holiday settings</button><p id="leaveStatus" role="status"></p><div class="monthbar"><button id="leavePrev" aria-label="Previous holiday year">&#10094;</button><strong id="leaveYear" style="text-align:center"></strong><button id="leaveNext" aria-label="Next holiday year">&#10095;</button></div><button class="full secondary" id="leaveCurrent">Current holiday year</button><div class="muted">Remaining after booked leave</div><div class="total" id="leaveRemaining">Not set</div><div class="result"><span>Entitlement</span><strong id="leaveTotal">—</strong></div><div class="result"><span>Taken (before today)</span><strong id="leaveTaken">—</strong></div><div class="result"><span>Booked (today onwards)</span><strong id="leaveBooked">—</strong></div><p class="muted">Days mode counts each paid holiday date as one day; use hours for partial days. Only saved calendar entries count. The same allowance is assumed for each year; carry-over and accrual are not calculated. Bank holiday markers do not change shifts or pay.</p>`;
+$('calendarPage').appendChild(card);
+const jump=document.createElement('button');jump.className='full secondary';jump.textContent='Annual leave tracker';jump.onclick=()=>card.scrollIntoView({behavior:'smooth'});$('calendarPage').children[1].appendChild(jump);
+const link=jump.cloneNode(true);link.onclick=()=>{openApp('calendar');card.scrollIntoView({behavior:'smooth'})};$('settingsPage').children[1].appendChild(link);
+const validDate=s=>Number.isFinite(pdParse(s))&&pdISO(pdParse(s))===s;
+const valid=r=>r&&['days','hours'].includes(r.unit)&&Number.isFinite(r.allowance)&&r.allowance>=0&&validDate(r.start)&&typeof r.exclude==='boolean';
+if(!valid(rules))rules=null;
+$('leaveUnit').value=rules?.unit||'days';$('leaveAllowance').value=rules?.allowance??'';$('leaveStart').value=rules?.start||pdISO(pdDate(new Date().getFullYear(),0,1));$('leaveExcludeBH').checked=rules?.exclude??true;
+function bounds(r,t,o){let a=new Date(pdParse(r.start)*DAYMS),y=new Date(t*DAYMS).getUTCFullYear(),m=a.getUTCMonth(),d=a.getUTCDate();let at=y=>Math.min(pdDate(y,m,d),pdDate(y,m+1,0));if(t<at(y))y--;y+=o;return [at(y),at(y+1)-1]}
+function render(){if(!rules){$('leaveYear').textContent='Set holiday year';return}let t=pdToday(),[a,b]=bounds(rules,t,offset),taken=0,booked=0;for(const [k,s] of Object.entries(shifts)){let d=pdParse(k);if(!Number.isFinite(d)||d<a||d>b||s.type!=='Holiday'||!(s.hours>0))continue;if(rules.exclude&&pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d))continue;let amount=rules.unit==='days'?1:Number(s.hours);if(d<t)taken+=amount;else booked+=amount}let fmt=n=>Number(n.toFixed(2))+' '+rules.unit;let date=d=>new Date(d*DAYMS).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});$('leaveYear').textContent=date(a)+' – '+date(b);$('leaveTotal').textContent=fmt(rules.allowance);$('leaveTaken').textContent=fmt(taken);$('leaveBooked').textContent=fmt(booked);$('leaveRemaining').textContent=fmt(rules.allowance-taken-booked)}
+$('leaveSave').onclick=()=>{let r={unit:$('leaveUnit').value,allowance:Number($('leaveAllowance').value),start:$('leaveStart').value,exclude:$('leaveExcludeBH').checked};if(!$('leaveAllowance').value||!valid(r)){$('leaveStatus').textContent='Enter a valid allowance and start date.';return}if(!store(key,r))return;rules=r;offset=0;$('leaveStatus').textContent='Holiday settings saved.';render()};
+$('leavePrev').onclick=()=>{offset=Math.max(-20,offset-1);render()};$('leaveNext').onclick=()=>{offset=Math.min(20,offset+1);render()};$('leaveCurrent').onclick=()=>{offset=0;render()};
+const old=renderCalendar;renderCalendar=function(){old();const holidays=pdHolidays(year);document.querySelectorAll('#calendar .day').forEach((btn,i)=>{if(holidays.has(pdDate(year,month,i+1))){let mark=document.createElement('small');mark.textContent='BH';mark.style.color='inherit';mark.style.fontWeight='bold';btn.appendChild(mark);btn.setAttribute('aria-label',btn.getAttribute('aria-label')+' bank holiday')}});render()};
+const legend=document.createElement('span');legend.textContent='BH = Bank holiday (England & Wales)';$('calendarPage').querySelector('.legend').appendChild(legend);
+renderCalendar();document.querySelector('footer').innerHTML='ShiftPay | Version 1.9<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 1.9';
+})();
+
+</script>
 </body>
 </html>
