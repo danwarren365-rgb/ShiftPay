@@ -1337,7 +1337,8 @@ const backupKeys = [
   'shiftpayTemplates',
   'shiftpayNetSettings',
   'shiftpayPayday',
-  'shiftpayTheme'
+  'shiftpayTheme',
+  'shiftpayPaydayRules'
 ];
 
 const backupCard = document.createElement('div');
@@ -1506,10 +1507,10 @@ $('backupFile').addEventListener('change', async event => {
 });
 
 document.querySelector('footer').innerHTML =
-  'ShiftPay | Version 1.6<br>Your data stays in this browser';
+  'ShiftPay | Version 1.7<br>Your data stays in this browser';
 
 $('settingsPage').lastElementChild
-  .querySelector('p').textContent = 'Version 1.6';
+  .querySelector('p').textContent = 'Version 1.7';
 </script>
 <style>
 .day.overtime,body.light .day.overtime{background:#0369a1;color:white}.day.sick,body.light .day.sick{background:#be123c;color:white}
@@ -1529,5 +1530,29 @@ function openShiftMenu(){$('menuDate').textContent=$('selectedTitle').textConten
 function closeShiftMenu(){if(shiftDialog.open)shiftDialog.close();}
 editorCard.addEventListener('input',previewShift);
 </script>
+<script>
+const paydayCard=$('nextPayday').closest('.card');
+paydayCard.innerHTML=`<h2>Automatic payday</h2><label for="payCycle">Pay cycle</label><select id="payCycle"><option value="manual">Manual date</option><option value="7">Weekly</option><option value="14">Fortnightly</option><option value="28">Four-weekly</option><option value="monthly">Monthly on a date</option><option value="last">Monthly last working day</option></select><div id="anchorFields"><label for="nextPayday" id="anchorLabel">Next payday</label><input type="date" id="nextPayday"></div><div id="monthDayFields"><label for="payMonthDay">Day of month (1–31)</label><input id="payMonthDay" type="number" min="1" max="31" value="25"></div><label for="payAdjust">Weekend / bank holiday adjustment</label><select id="payAdjust"><option value="previous">Previous working day</option><option value="next">Next working day</option><option value="none">No adjustment</option></select><p class="muted">Working days exclude weekends and standard England & Wales bank holidays. Exceptional holidays are not included. Short months use their final date.</p><label for="payOverride">One-off replacement for next scheduled payday (optional)</label><input type="date" id="payOverride"><button class="full" onclick="savePayday()">Save payday settings</button><p id="paydayStatus" role="status"></p><div class="total" id="paydayCountdown"></div><p id="paydayDate" class="muted"></p>`;
+const DAYMS=86400000;
+const pdDate=(y,m,d)=>Date.UTC(y,m,d)/DAYMS;
+const pdParse=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?Date.parse(s+'T00:00:00Z')/DAYMS:NaN;
+const pdISO=d=>new Date(d*DAYMS).toISOString().slice(0,10);
+const pdWeek=d=>new Date(d*DAYMS).getUTCDay();
+const pdToday=()=>{let d=new Date();return pdDate(d.getFullYear(),d.getMonth(),d.getDate())};
+function pdHolidays(y){let set=new Set();const add=d=>set.add(d);const substitute=d=>{while(pdWeek(d)===0||pdWeek(d)===6||set.has(d))d++;add(d)};substitute(pdDate(y,0,1));let a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;let easter=pdDate(y,Math.floor(n/31)-1,n%31+1);add(easter-2);add(easter+1);let may=pdDate(y,4,1);add(may+(8-pdWeek(may))%7);for(let month of [4,7]){let end=pdDate(y,month+1,0);add(end-(pdWeek(end)+6)%7)}let x=pdDate(y,11,25),z=x+1;for(let t of [x,z])if(pdWeek(t)>0&&pdWeek(t)<6)add(t);for(let t of [x,z])if(pdWeek(t)===0||pdWeek(t)===6)substitute(t);return set}
+function pdWorking(d){return pdWeek(d)!==0&&pdWeek(d)!==6&&!pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d)}
+function pdAdjust(d,mode){if(mode==='none')return d;while(!pdWorking(d))d+=mode==='next'?1:-1;return d}
+function pdCandidates(s,t){let out=[];if(s.cycle==='manual'){let d=pdParse(s.anchor);return Number.isFinite(d)?[{nominal:d,actual:d}]:[];}if(['7','14','28'].includes(s.cycle)){let a=pdParse(s.anchor),step=Number(s.cycle);if(!Number.isFinite(a))return [];let k=Math.max(0,Math.floor((t-a)/step)-2);for(let j=k;j<k+8;j++){let d=a+j*step;out.push({nominal:d,actual:pdAdjust(d,s.adjust)})}}else{let date=new Date(t*DAYMS);for(let j=-1;j<14;j++){let y=date.getUTCFullYear(),m=date.getUTCMonth()+j,end=pdDate(y,m+1,0),d=s.cycle==='last'?end:Math.min(pdDate(y,m,s.day),end);out.push({nominal:d,actual:pdAdjust(d,s.cycle==='last'?'previous':s.adjust)})}}return out}
+function pdNext(s,t){let rows=pdCandidates(s,t);if(s.override&&Number.isFinite(pdParse(s.overrideTarget))){let target=pdParse(s.overrideTarget);rows=rows.filter(r=>r.nominal!==target);rows.push({nominal:target,actual:pdParse(s.override)})}return rows.filter(r=>r.actual>=t).sort((a,b)=>a.actual-b.actual)[0]}
+let paydaySettings=read('shiftpayPaydayRules',{cycle:'manual',anchor:read('shiftpayPayday',''),day:25,adjust:'previous',override:'',overrideTarget:''});
+function pdFields(){let c=$('payCycle').value;$('anchorFields').classList.toggle('hidden',!['manual','7','14','28'].includes(c));$('monthDayFields').classList.toggle('hidden',c!=='monthly');$('anchorLabel').textContent=c==='manual'?'Next payday':'Known regular payday (before adjustments)';$('payAdjust').disabled=c==='manual'||c==='last';$('payOverride').disabled=c==='manual'}
+$('payCycle').value=paydaySettings.cycle;$('nextPayday').value=paydaySettings.anchor||'';$('payMonthDay').value=paydaySettings.day||25;$('payAdjust').value=paydaySettings.adjust||'previous';$('payOverride').value=paydaySettings.override||'';$('payCycle').onchange=pdFields;pdFields();
+savePayday=function(){let s={cycle:$('payCycle').value,anchor:$('nextPayday').value,day:Number($('payMonthDay').value),adjust:$('payAdjust').value,override:$('payCycle').value==='manual'?'':$('payOverride').value,overrideTarget:''};let status=$('paydayStatus');if(['manual','7','14','28'].includes(s.cycle)&&!Number.isFinite(pdParse(s.anchor))||s.cycle==='monthly'&&(!Number.isInteger(s.day)||s.day<1||s.day>31)){status.textContent='Enter a valid payday or day of month.';return}if(s.override){let next=pdNext({...s,override:''},pdToday());if(!next||pdParse(s.override)<pdToday()){status.textContent='Choose a replacement date today or later.';return}s.overrideTarget=pdISO(next.nominal);if(s.override===paydaySettings.override&&s.cycle===paydaySettings.cycle&&s.anchor===paydaySettings.anchor&&s.day===paydaySettings.day&&s.adjust===paydaySettings.adjust)s.overrideTarget=paydaySettings.overrideTarget;}
+if(!store('shiftpayPaydayRules',s)){status.textContent='Unable to save.';return}paydaySettings=s;status.textContent='Payday settings saved.';updatePayday();refreshHome()};
+updatePayday=function(){let t=pdToday(),r=pdNext(paydaySettings,t),days=r?r.actual-t:null;$('paydayCountdown').textContent=days===null?(paydaySettings.cycle==='manual'&&paydaySettings.anchor?'Update your payday':'Choose your payday'):days===0?'Payday today!':days+' day'+(days===1?'':'s')+' until payday';$('paydayDate').textContent=r?new Date(r.actual*DAYMS).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}):''};
+const paydayLink=document.createElement('button');paydayLink.className='full secondary';paydayLink.textContent='Payday settings';paydayLink.onclick=()=>{openApp('net');paydayCard.scrollIntoView({behavior:'smooth'})};$('settingsPage').children[1].appendChild(paydayLink);
+updatePayday();refreshHome();setInterval(()=>{updatePayday();if(!$('homePage').classList.contains('hidden'))refreshHome()},60000);
+
+</script>
 </body>
-  </html>
+</html>
