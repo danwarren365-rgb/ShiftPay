@@ -3,218 +3,355 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ShiftPay - Your Work. Your Money.</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShiftPay - Shift & Earnings Planner</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #0f172a;
-  color: #f8fafc;
-}
-header {
-  padding: 24px;
-  border-bottom: 1px solid #334155;
-}
-.logo {
-  font-size: 30px;
-  font-weight: bold;
-}
-.logo span { color: #34d399; }
-.subtitle {
-  color: #94a3b8;
-  font-size: 14px;
-  margin-top: 6px;
-}
-main {
-  max-width: 600px;
-  margin: auto;
-  padding: 18px;
-}
-.card {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 16px;
-  padding: 20px;
-  margin-bottom: 18px;
-}
-h2 {
-  margin-top: 0;
-  font-size: 19px;
-}
-label {
-  display: block;
-  margin: 16px 0 8px;
-  color: #cbd5e1;
-  font-size: 14px;
-}
-input, select {
-  width: 100%;
-  padding: 13px;
-  background: #0f172a;
-  color: white;
-  border: 1px solid #475569;
-  border-radius: 9px;
-  font-size: 16px;
-}
-button {
-  width: 100%;
-  padding: 15px;
-  margin-top: 20px;
-  background: #34d399;
-  color: #052e26;
-  border: none;
-  border-radius: 10px;
-  font-size: 16px;
-  font-weight: bold;
-  cursor: pointer;
-}
-.total {
-  font-size: 36px;
-  color: #34d399;
-  font-weight: bold;
-  margin: 10px 0;
-}
-.result {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 15px 0;
-  border-bottom: 1px solid #334155;
-}
-.small {
-  color: #94a3b8;
-  font-size: 12px;
-  line-height: 1.6;
-}
-footer {
-  text-align: center;
-  padding: 20px;
-  color: #94a3b8;
-  font-size: 12px;
-}
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:#f8fafc;font-family:Arial,sans-serif}
+header{padding:24px;border-bottom:1px solid #334155}
+.logo{font-size:32px;font-weight:bold}
+.logo span{color:#34d399}
+.muted{color:#94a3b8;font-size:13px;line-height:1.6}
+main{max-width:650px;margin:auto;padding:16px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px;margin-bottom:16px}
+h2{font-size:19px;margin:0 0 16px}
+label{display:block;margin:14px 0 7px;color:#cbd5e1;font-size:14px}
+input,select{width:100%;padding:13px;border:1px solid #475569;border-radius:9px;background:#0f172a;color:white;font-size:16px}
+button{font-size:15px;border:0;border-radius:9px;padding:13px;background:#34d399;color:#052e26;font-weight:bold;cursor:pointer}
+.full{width:100%;margin-top:16px}
+nav{display:flex;gap:8px;margin-bottom:18px}
+nav button{flex:1;background:#1e293b;color:#cbd5e1}
+nav button.active{background:#34d399;color:#052e26}
+.hidden{display:none}
+.total{font-size:32px;color:#34d399;font-weight:bold;margin:10px 0}
+.result{display:flex;justify-content:space-between;gap:10px;padding:13px 0;border-bottom:1px solid #334155}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#0f172a;border-radius:10px;padding:13px}
+.stat strong{display:block;font-size:22px;margin-top:8px;color:#34d399}
+.monthbar{display:flex;justify-content:space-between;align-items:center;margin:18px 0}
+.monthbar button{background:#334155;color:white}
+.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.weekday{text-align:center;color:#94a3b8;font-size:12px;padding:8px 0}
+.day{min-height:52px;padding:5px 0;background:#0f172a;color:white;border:2px solid transparent;font-size:14px}
+.day small{display:block;font-size:10px;margin-top:5px}
+.day.workday{background:#065f46}
+.day.night{background:#4338ca}
+.day.holiday{background:#92400e}
+.day.off{background:#334155}
+.day.selected{border-color:#34d399}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin-top:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.danger{background:#7f1d1d;color:white}
+footer{text-align:center;color:#94a3b8;padding:20px;font-size:12px}
+#error,#shiftError,#storageError{color:#fca5a5;font-size:13px}
 </style>
 </head>
 <body>
-
 <header>
-  <div class="logo">Shift<span>Pay</span></div>
-  <div class="subtitle">Your work. Your money. Your future.</div>
+<div class="logo">Shift<span>Pay</span></div>
+<div class="muted">Your work. Your money. Your future.</div>
 </header>
 
 <main>
+<p id="storageError" role="alert"></p>
+<nav>
+<button id="calTab" class="active" onclick="showPage('calendar')">Calendar</button>
+<button id="payTab" onclick="showPage('pay')">Earnings</button>
+</nav>
 
-<section class="card">
-  <h2>Your work details</h2>
+<section id="calendarPage">
+<div class="card">
+<h2>Monthly overview</h2>
+<div class="stats">
+<div class="stat"><span class="muted">Working shifts</span><strong id="shiftCount">0</strong></div>
+<div class="stat"><span class="muted">Paid hours</span><strong id="monthHours">0</strong></div>
+<div class="stat"><span class="muted">Planned gross pay</span><strong id="monthPay">£0</strong></div>
+<div class="stat"><span class="muted">Overtime hours</span><strong id="monthOT">0</strong></div>
+</div>
+</div>
 
-  <label for="rate">Hourly pay (£)</label>
-  <input type="number" id="rate" value="15" min="0" step="0.01">
+<div class="card">
+<div class="monthbar">
+<button aria-label="Previous month" onclick="changeMonth(-1)">&#10094;</button>
+<strong id="monthTitle"></strong>
+<button aria-label="Next month" onclick="changeMonth(1)">&#10095;</button>
+</div>
+<div class="calendar" id="calendar"></div>
+<div class="legend">
+<span><i class="dot" style="background:#065f46"></i>Day</span>
+<span><i class="dot" style="background:#4338ca"></i>Night</span>
+<span><i class="dot" style="background:#92400e"></i>Holiday</span>
+<span><i class="dot" style="background:#334155"></i>Off</span>
+</div>
+<p class="muted">Tap a date to add or edit a shift.</p>
+</div>
 
-  <label for="hours">Contracted weekly hours</label>
-  <input type="number" id="hours" value="40" min="0" step="0.5">
+<div class="card">
+<h2 id="selectedTitle">Edit shift</h2>
+<label for="shiftType">Shift type</label>
+<select id="shiftType" onchange="changeType()">
+<option value="Day">Day shift</option>
+<option value="Night">Night shift</option>
+<option value="Holiday">Paid holiday</option>
+<option value="Off">Day off</option>
+</select>
 
-  <label for="overtime">Weekly overtime hours</label>
-  <input type="number" id="overtime" value="0" min="0" step="0.5">
+<div id="shiftFields">
+<div class="two">
+<div><label for="start">Start time</label><input type="time" id="start" value="06:00"></div>
+<div><label for="finish">Finish time</label><input type="time" id="finish" value="14:00"></div>
+</div>
+<label for="breakTime">Unpaid break (minutes)</label>
+<input type="number" id="breakTime" value="0" min="0">
+<label for="shiftOT">Overtime hours included in this shift</label>
+<input type="number" id="shiftOT" value="0" min="0" step="0.25">
+<label for="shiftPremium">Additional shift premium (£)</label>
+<input type="number" id="shiftPremium" value="0" min="0" step="0.01">
+</div>
 
-  <label for="multiplier">Overtime rate</label>
-  <select id="multiplier">
-    <option value="1">Standard rate</option>
-    <option value="1.25">Time and a quarter</option>
-    <option value="1.5" selected>Time and a half</option>
-    <option value="2">Double time</option>
-  </select>
+<div id="holidayFields" class="hidden">
+<label for="holidayHours">Paid holiday hours</label>
+<input type="number" id="holidayHours" value="8" min="0" step="0.25">
+</div>
 
-  <label for="premium">Additional weekly shift premium (£)</label>
-  <input type="number" id="premium" value="0" min="0" step="0.01">
-
-  <button onclick="calculate()">Calculate earnings</button>
-  <p id="error" role="alert"></p>
+<p id="shiftError" role="alert"></p>
+<button class="full" onclick="saveShift()">Save shift</button>
+<button class="full danger" onclick="deleteShift()">Remove shift</button>
+</div>
+<p class="muted">Calendar earnings use the hourly and overtime rates in your Earnings settings. Overnight shifts are assigned to their starting date. Estimates are before deductions.</p>
 </section>
 
-<section class="card" aria-live="polite">
-  <div class="subtitle">Estimated gross monthly pay</div>
-  <div class="total" id="monthly">£0.00</div>
+<section id="payPage" class="hidden">
+<div class="card">
+<h2>Your work details</h2>
+<label for="rate">Hourly pay (£)</label>
+<input type="number" id="rate" value="15" min="0" step="0.01">
+<label for="hours">Contracted weekly hours</label>
+<input type="number" id="hours" value="40" min="0" step="0.25">
+<label for="overtime">Weekly overtime hours</label>
+<input type="number" id="overtime" value="0" min="0" step="0.25">
+<label for="multiplier">Overtime rate</label>
+<select id="multiplier">
+<option value="1">Standard rate</option>
+<option value="1.25">Time and a quarter</option>
+<option value="1.5" selected>Time and a half</option>
+<option value="2">Double time</option>
+</select>
+<label for="premium">Weekly shift premium (£)</label>
+<input type="number" id="premium" value="0" min="0" step="0.01">
+<button class="full" onclick="calculate()">Calculate &amp; save</button>
+<p id="error" role="alert"></p>
+</div>
 
-  <div class="result">
-    <span>Basic weekly pay</span>
-    <strong id="basic">£0.00</strong>
-  </div>
-
-  <div class="result">
-    <span>Weekly overtime pay</span>
-    <strong id="extra">£0.00</strong>
-  </div>
-
-  <div class="result">
-    <span>Total weekly pay</span>
-    <strong id="weekly">£0.00</strong>
-  </div>
-
-  <div class="result">
-    <span>Annual gross pay</span>
-    <strong id="annual">£0.00</strong>
-  </div>
-
-  <p class="small">
-    Estimates assume consistent weekly earnings over
-    52 weeks. Figures are before tax, National
-    Insurance, pension and other deductions.
-  </p>
+<div class="card">
+<div class="muted">Estimated gross monthly pay</div>
+<div class="total" id="monthly">£0.00</div>
+<div class="result"><span>Basic weekly pay</span><strong id="basic"></strong></div>
+<div class="result"><span>Weekly overtime pay</span><strong id="extra"></strong></div>
+<div class="result"><span>Weekly premium</span><strong id="premiumResult"></strong></div>
+<div class="result"><span>Total weekly pay</span><strong id="weekly"></strong></div>
+<div class="result"><span>Annual gross pay</span><strong id="annual"></strong></div>
+<p class="muted">Based on 52 consistent working weeks. Before tax, National Insurance, pension and other deductions.</p>
+</div>
 </section>
-
-<section class="card">
-  <h2>Coming soon</h2>
-  <p>📅 Personal shift calendar</p>
-  <p>💷 UK take-home pay calculator</p>
-  <p>⏱️ Overtime tracker</p>
-  <p>🏖️ Holiday entitlement tracker</p>
-  <p>📊 Monthly earnings history</p>
-</section>
-
 </main>
 
-<footer>ShiftPay | Version 1.0</footer>
+<footer>ShiftPay | Version 1.1<br>Data saved on this device</footer>
 
 <script>
-function money(value) {
-  return value.toLocaleString('en-GB', {
-    style: 'currency',
-    currency: 'GBP'
-  });
+const $=id=>document.getElementById(id);
+const money=n=>n.toLocaleString('en-GB',{style:'currency',currency:'GBP'});
+const fields=['rate','hours','overtime','multiplier','premium'];
+
+function read(key,fallback){
+try{return JSON.parse(localStorage.getItem(key))||fallback}
+catch(e){return fallback}
+}
+function store(key,value){
+try{
+localStorage.setItem(key,JSON.stringify(value));
+return true;
+}catch(e){
+$('storageError').textContent='Device storage unavailable. Changes may be lost when you close this page.';
+return false;
+}
 }
 
-function calculate() {
-  const fields = ['rate', 'hours', 'overtime', 'multiplier', 'premium'];
-  const values = fields.map(id =>
-    Number(document.getElementById(id).value)
-  );
+let shifts=read('shiftpayShifts',{});
+let settings=read('shiftpaySettings',{
+rate:15,hours:40,overtime:0,multiplier:1.5,premium:0
+});
 
-  if (values.some(v => !Number.isFinite(v) || v < 0)) {
-    document.getElementById('error').textContent =
-      'Please enter valid positive or zero amounts.';
-    return;
-  }
+fields.forEach(id=>{
+if(settings[id]!==undefined)$(id).value=settings[id];
+});
 
-  document.getElementById('error').textContent = '';
+let today=new Date();
+let year=today.getFullYear();
+let month=today.getMonth();
+let selected=today.getDate();
 
-  const [rate, hours, overtime, multiplier, premium] = values;
+function dateKey(day){
+return year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+}
 
-  const basic = rate * hours;
-  const extra = rate * overtime * multiplier;
-  const weekly = basic + extra + premium;
-  const annual = weekly * 52;
-  const monthly = annual / 12;
+function showPage(page){
+$('calendarPage').classList.toggle('hidden',page!=='calendar');
+$('payPage').classList.toggle('hidden',page!=='pay');
+$('calTab').classList.toggle('active',page==='calendar');
+$('payTab').classList.toggle('active',page==='pay');
+}
 
-  document.getElementById('basic').textContent = money(basic);
-  document.getElementById('extra').textContent = money(extra);
-  document.getElementById('weekly').textContent = money(weekly);
-  document.getElementById('monthly').textContent = money(monthly);
-  document.getElementById('annual').textContent = money(annual);
+function calculate(){
+let next={};
+for(const id of fields){
+let n=Number($(id).value);
+if($(id).value===''||!Number.isFinite(n)||n<0){
+$('error').textContent='Please enter valid non-negative numbers.';
+return;
+}
+next[id]=n;
+}
+$('error').textContent='';
+settings=next;
+store('shiftpaySettings',settings);
+let basic=settings.rate*settings.hours;
+let extra=settings.rate*settings.overtime*settings.multiplier;
+let weekly=basic+extra+settings.premium;
+$('basic').textContent=money(basic);
+$('extra').textContent=money(extra);
+$('premiumResult').textContent=money(settings.premium);
+$('weekly').textContent=money(weekly);
+$('annual').textContent=money(weekly*52);
+$('monthly').textContent=money(weekly*52/12);
+updateStats();
+}
+
+function renderCalendar(){
+$('monthTitle').textContent=new Date(year,month,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+let grid=$('calendar');
+grid.innerHTML='';
+['M','T','W','T','F','S','S'].forEach(d=>{
+let el=document.createElement('div');
+el.className='weekday';
+el.textContent=d;
+grid.appendChild(el);
+});
+let offset=(new Date(year,month,1).getDay()+6)%7;
+for(let i=0;i<offset;i++)grid.appendChild(document.createElement('div'));
+let days=new Date(year,month+1,0).getDate();
+for(let d=1;d<=days;d++){
+let shift=shifts[dateKey(d)];
+let btn=document.createElement('button');
+btn.className='day';
+if(shift){
+let classes={Day:'workday',Night:'night',Holiday:'holiday',Off:'off'};
+btn.classList.add(classes[shift.type]||'off');
+}
+if(d===selected)btn.classList.add('selected');
+btn.textContent=d;
+if(shift){
+let small=document.createElement('small');
+small.textContent=shift.type==='Holiday'?'Hol':shift.type;
+btn.appendChild(small);
+}
+btn.setAttribute('aria-label',dateKey(d)+(shift?' '+shift.type:''));
+btn.onclick=()=>{selected=d;renderCalendar();loadShift()};
+grid.appendChild(btn);
+}
+updateStats();
+}
+
+function changeMonth(amount){
+let date=new Date(year,month+amount,1);
+year=date.getFullYear();
+month=date.getMonth();
+selected=1;
+renderCalendar();
+loadShift();
+}
+
+function changeType(){
+let type=$('shiftType').value;
+$('shiftFields').classList.toggle('hidden',type==='Off'||type==='Holiday');
+$('holidayFields').classList.toggle('hidden',type!=='Holiday');
+}
+
+function loadShift(){
+$('selectedTitle').textContent=new Date(year,month,selected).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+let s=shifts[dateKey(selected)]||{};
+$('shiftType').value=s.type||'Day';
+$('start').value=s.start||'06:00';
+$('finish').value=s.finish||'14:00';
+$('breakTime').value=s.breakTime??0;
+$('shiftOT').value=s.ot??0;
+$('shiftPremium').value=s.premium??0;
+$('holidayHours').value=s.hours??8;
+$('shiftError').textContent='';
+changeType();
+}
+
+function minutes(time){
+let parts=time.split(':').map(Number);
+return parts[0]*60+parts[1];
+}
+
+function saveShift(){
+let type=$('shiftType').value;
+let s={type,hours:0,ot:0,premium:0};
+$('shiftError').textContent='';
+if(type==='Holiday'){
+s.hours=Number($('holidayHours').value);
+if($('holidayHours').value===''||!Number.isFinite(s.hours)||s.hours<0||s.hours>24){
+$('shiftError').textContent='Enter valid holiday hours between 0 and 24.';
+return;
+}
+}else if(type!=='Off'){
+s.start=$('start').value;
+s.finish=$('finish').value;
+s.breakTime=Number($('breakTime').value);
+s.ot=Number($('shiftOT').value);
+s.premium=Number($('shiftPremium').value);
+let duration=minutes(s.finish)-minutes(s.start);
+if(duration<0)duration+=1440;
+s.hours=(duration-s.breakTime)/60;
+if(!s.start||!s.finish||![s.hours,s.breakTime,s.ot,s.premium].every(Number.isFinite)||s.breakTime<0||s.hours<=0||s.ot<0||s.ot>s.hours||s.premium<0){
+$('shiftError').textContent='Check shift times, breaks, overtime and premium.';
+return;
+}
+}
+shifts[dateKey(selected)]=s;
+store('shiftpayShifts',shifts);
+renderCalendar();
+}
+
+function deleteShift(){
+delete shifts[dateKey(selected)];
+store('shiftpayShifts',shifts);
+renderCalendar();
+loadShift();
+}
+
+function updateStats(){
+let count=0,hours=0,ot=0,pay=0;
+let prefix=year+'-'+String(month+1).padStart(2,'0')+'-';
+Object.entries(shifts).forEach(([key,s])=>{
+if(!key.startsWith(prefix)||s.type==='Off')return;
+if(s.type==='Day'||s.type==='Night')count++;
+hours+=s.hours;
+ot+=s.ot;
+pay+=(s.hours-s.ot)*settings.rate+s.ot*settings.rate*settings.multiplier+s.premium;
+});
+$('shiftCount').textContent=count;
+$('monthHours').textContent=Number(hours.toFixed(2));
+$('monthOT').textContent=Number(ot.toFixed(2));
+$('monthPay').textContent=money(pay);
 }
 
 calculate();
+renderCalendar();
+loadShift();
 </script>
-
 </body>
 </html>
