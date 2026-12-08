@@ -1277,45 +1277,42 @@ updatePayday();
 let countdown=$('paydayCountdown').textContent;
 $('homePayday').textContent=countdown==='Choose your payday'?'Not set':countdown==='Update your payday'?'Update':countdown.replace(' until payday','');
 
-let list=$('upcomingList');
-list.innerHTML='';
-
-let entries=Object.entries(shifts)
-.filter(([key,s])=>key>=keyFor(new Date())&&(s.type==='Day'||s.type==='Night'||s.type==='Overtime'))
-.sort((a,b)=>a[0].localeCompare(b[0]))
-.slice(0,3);
-
-if(!entries.length){
-list.textContent='No upcoming shifts scheduled.';
+renderShiftStatus();
 }
 
-entries.forEach(([key,s])=>{
-let item=document.createElement('div');
-item.className='upcoming';
-
-let icon=document.createElement('div');
-icon.className='upcoming-icon';
-icon.innerHTML=appIcon(s.type==='Night'?'moon':'sun');
-
-let info=document.createElement('div');
-info.className='upcoming-info';
-
-let date=document.createElement('strong');
-date.textContent=new Date(key+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long'});
-
-let details=document.createElement('div');
-details.className='muted';
-details.textContent=s.start+' – '+s.finish+' · '+s.type;
-
-info.append(date,details);
-
-let pay=document.createElement('span');
-pay.className='upcoming-pay';
-pay.textContent=money(shiftPay(s));
-
-item.append(icon,info,pay);
-list.appendChild(item);
-});
+function shiftStatusEntries(now){
+ return Object.entries(shifts).flatMap(([key,s])=>{
+  if(!s||!['Day','Night','Overtime'].includes(s.type)||!/^\d{2}:\d{2}$/.test(s.start)||!/^\d{2}:\d{2}$/.test(s.finish))return [];
+  const start=new Date(key+'T'+s.start+':00'),end=new Date(key+'T'+s.finish+':00');
+  if(!Number.isFinite(+start)||!Number.isFinite(+end)||s.start===s.finish)return [];
+  if(s.finish<s.start)end.setDate(end.getDate()+1);
+  return [{key,s,start,end}];
+ }).filter(e=>e.end>now).sort((a,b)=>a.start-b.start);
+}
+function renderShiftStatus(now=new Date()){
+ const list=$('upcomingList');
+ const entries=shiftStatusEntries(now);
+ const current=entries.filter(e=>e.start<=now);
+ const future=entries.filter(e=>e.start>now).slice(0,3);
+ const card=list.parentElement;
+ let active=$('currentShiftCard');
+ if(!active){active=document.createElement('div');active.id='currentShiftCard';active.className='card';card.before(active);}
+ active.replaceChildren();active.classList.toggle('hidden',!current.length);
+ function row(e,inProgress){
+  const {key,s,end}=e;
+  const item=document.createElement('div');item.className='upcoming';
+  const icon=document.createElement('div');icon.className='upcoming-icon';icon.innerHTML=appIcon(s.type==='Night'?'moon':'sun');
+  const info=document.createElement('div');info.className='upcoming-info';
+  const date=document.createElement('strong');date.textContent=new Date(key+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long'});
+  const details=document.createElement('div');details.className='muted';details.textContent=s.start+' – '+s.finish+(s.finish<s.start?' (+1 day)':'')+' · '+s.type;
+  info.append(date,details);
+  if(inProgress){const status=document.createElement('div');status.className='muted';const mins=Math.ceil((end-now)/60000);status.textContent='In progress · '+Math.floor(mins/60)+'h '+(mins%60)+'m remaining';info.append(status);}
+  const pay=document.createElement('span');pay.className='upcoming-pay';pay.textContent=money(shiftPay(s));
+  item.append(icon,info,pay);return item;
+ }
+ if(current.length){const title=document.createElement('h2');title.textContent='Current shift';active.append(title,...current.map(e=>row(e,true)));}
+ list.replaceChildren(...future.map(e=>row(e,false)));
+ if(!future.length)list.textContent='No upcoming shifts scheduled.';
 }
 
 function openApp(page){
@@ -1627,7 +1624,7 @@ function finish(){try{for(const id of ids){let el=$(id);if(el.type==='checkbox')
 $('setupNext').onclick=()=>{let error=validate();if(error){$('setupError').textContent=error;return}if(step===6)finish();else{step++;render()}};$('setupBack').onclick=()=>{if(step>0){step--;render()}};$('setupSkip').onclick=()=>{store(key,{complete:true});close()};dialog.addEventListener('cancel',e=>{e.preventDefault();$('setupSkip').click()});
 function start(){draft=snapshot();step=0;render();dialog.showModal()}
 const button=document.createElement('button');button.className='full secondary';button.textContent='Run setup wizard';button.onclick=start;$('settingsPage').children[1].appendChild(button);
-document.querySelector('footer').innerHTML='ShiftPay | Version 2.2<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 2.2';if(!existing&&!read(key,null))start();
+document.querySelector('footer').innerHTML='ShiftPay | Version 2.3<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 2.3';if(!existing&&!read(key,null))start();
 })();
 </script>
 <style>
@@ -1644,5 +1641,9 @@ document.querySelector('footer').innerHTML='ShiftPay | Version 2.2<br>Your data 
 #setupWizard #setupError:empty{display:none}#setupWizard #setupSkip{background:transparent;color:#b8e5d7;margin-top:6px}
 body:has(#setupWizard[open]){overflow:hidden}
 </style>
+<script>
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('homePage').classList.contains('hidden'))refreshHome();});
+ window.addEventListener('focus',()=>{if(!$('homePage').classList.contains('hidden'))refreshHome();});
+</script>
 </body>
 </html>
