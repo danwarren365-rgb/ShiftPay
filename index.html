@@ -67,7 +67,7 @@ footer{text-align:center;color:#94a3b8;padding:20px;font-size:12px}
 .ot-mark{color:#7dd3fc!important;font-weight:700;font-size:10px!important;white-space:nowrap} .calendar .day{min-height:86px;align-self:stretch} #homeOvertime,#monthOT{color:#38bdf8} .privacy-eye{float:right;background:transparent;color:inherit;padding:0 4px;line-height:1} .home-private #homeGross,.home-private #homeActualCard .total,.home-private #homePage .upcoming-pay{font-size:0!important} .home-private #homeGross:after,.home-private #homeActualCard .total:after{content:'£••••.••';font-size:32px} .home-private #homePage .upcoming-pay:after{content:'£••••.••';font-size:14px} .home-private #homeActualCard details{display:none} body.light .upcoming-info .ot-mark{color:#0369a1!important}
 </style><style>
 #smartRows .smart-line{align-items:center;gap:8px}#smartRows .smart-line strong{font-size:14px;margin:0;white-space:nowrap;overflow-wrap:normal;flex-shrink:0}#smartRows .total{font-size:28px;margin:6px 0 12px;white-space:nowrap}.smart-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;color:var(--app-text)}.smart-table th,.smart-table td{text-align:right;padding:9px 4px;border-bottom:1px solid var(--app-border);white-space:nowrap}.smart-table th:first-child,.smart-table td:first-child{text-align:left}.smart-table th{color:var(--app-muted)}#homeLeaveAdjust>summary,#homeActualCard summary{display:flex;align-items:center;gap:10px;list-style:none;padding:13px;border:1px solid var(--app-border);border-radius:12px;cursor:pointer;font-weight:600;margin-top:12px}#homeLeaveAdjust>summary::-webkit-details-marker,#homeActualCard summary::-webkit-details-marker{display:none}#homeLeaveAdjust>summary:after,#homeActualCard summary:after{content:'⌄';margin-left:auto}#homeLeaveAdjust[open]>summary:after,#homeActualCard details[open]>summary:after{transform:rotate(180deg)}.expand-icon{color:var(--app-accent)}.rate-dialog{width:min(92vw,440px);max-height:85dvh;overflow:auto;background:var(--app-card);color:var(--app-text);border:1px solid var(--app-border);border-radius:18px;padding:20px}.rate-dialog::backdrop{background:#0009}.rate-dialog .check input{flex-shrink:0;accent-color:var(--app-accent)}.rate-dialog button:disabled{opacity:.5}.rate-dialog [hidden]{display:none!important}
-</style></head>
+</style><style>.home-private .home-financial{display:none} #shiftDialog button[onclick="saveShift()"]{position:sticky;bottom:0;z-index:2}</style></head>
 <body>
 <header>
 <div class="logo">Shift<span>Pay</span></div>
@@ -768,7 +768,7 @@ let loan=Number($('netLoan').value);
 
 if(![gross,allowance,pensionRate,other].every(Number.isFinite) ||
 gross<0 || allowance<0 || pensionRate<0 ||
-pensionRate>100 || other<0){
+(document.getElementById('pensionMode')?.value!=='fixed' && pensionRate>100) || other<0){
 $('netError').textContent='Please check your entered amounts.';
 return;
 }
@@ -776,7 +776,7 @@ return;
 $('netError').textContent='';
 
 const round=n=>Math.round(n*100)/100;
-const pension=round(gross*pensionRate/100);
+const pension=round(Math.min(gross,document.getElementById('pensionMode')?.value==='fixed'?pensionRate:gross*pensionRate/100));
 
 let taxableGross=gross;
 let niGross=gross;
@@ -827,7 +827,7 @@ $('netOtherResult').textContent=money(other);
 
 let data={};
 ['netGross','netFrequency','netAllowance',
-'netPension','netPensionType','netLoan','netOther']
+'netPension','netPensionType','netLoan','netOther','pensionMode'].filter(id=>$(id))
 .forEach(id=>data[id]=$(id).value);
 data.postgrad=$('netPostgrad').checked;
 store('shiftpayNetSettings',data);
@@ -1829,7 +1829,20 @@ $('reviewDetectedSettings').onclick=()=>{if(!smartResult){alert('Extract payslip
 setSource(['period','calendar','salary','manual'].includes(netEstimateSource)?netEstimateSource:'manual');renderCalendar();syncNet();
 const previousRefresh=refreshHome;refreshHome=function(){previousRefresh();renderHolidays();renderActual();renderHomeLeave();};history();renderHolidays();renderHomeLeave();
 
-document.querySelector('footer').innerHTML='ShiftPay | Version 3.4<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 3.4';
+
+const extraBox=document.createElement('div');extraBox.innerHTML=`<label>Additional overtime before shift (hours)</label><input id="otBefore" type="number" min="0" step="0.25" value="0"><label>Additional overtime after shift (hours)</label><input id="otAfter" type="number" min="0" step="0.25" value="0"><p class="muted" id="otActual"></p>`;$('shiftOT').after(extraBox);
+document.querySelector('label[for="shiftOT"]').textContent='Overtime already within entered shift hours';
+const oldLoad=loadShift;loadShift=function(){oldLoad();$('otBefore').value=0;$('otAfter').value=0;extraBox.hidden=!['Day','Night'].includes($('shiftType').value);};
+const oldType=changeType;changeType=function(){oldType();extraBox.hidden=!['Day','Night'].includes($('shiftType').value);};
+function extendedShift(){const a=Number($('otBefore').value),b=Number($('otAfter').value);if(![a,b].every(n=>Number.isFinite(n)&&n>=0&&Number.isInteger(n*60)))throw Error('Enter valid additional overtime hours.');const start=$('start').value,finish=$('finish').value;const base=makeShift($('shiftType').value,start,finish,Number($('breakTime').value),Number($('shiftOT').value),Number($('shiftPremium').value));if(base.hours+Number($('breakTime').value)/60+a+b>=24)throw Error('Total shift must be under 24 hours.');if(minutes(start)-a*60<0)throw Error('Overtime before midnight must be entered on the previous date.');const fmt=n=>{n=(n+1440)%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};return {...base,start:fmt(minutes(start)-a*60),finish:fmt(minutes(finish)+b*60),hours:base.hours+a+b,ot:base.ot+a+b,rate:Number($('shiftRate').value),multiplier:Number($('shiftMultiplier').value)};}
+function extraPreview(){if(extraBox.hidden)return;try{const s=extendedShift();$('otActual').textContent='Actual shift: '+s.start+' – '+s.finish+' · '+s.ot+'h overtime';$('dailyPay').textContent=money(shiftPay(s));}catch(e){$('otActual').textContent=e.message;}}
+editorCard.addEventListener('input',extraPreview);$('shiftChoices').addEventListener('click',()=>{$('otBefore').value=0;$('otAfter').value=0;extraPreview();});const oldOpenShift=openShiftMenu;openShiftMenu=function(){oldOpenShift();extraPreview();};const oldSaveShift=saveShift;saveShift=function(){if(!extraBox.hidden){try{const s=extendedShift();$('start').value=s.start;$('finish').value=s.finish;$('shiftOT').value=s.ot;$('otBefore').value=0;$('otAfter').value=0;}catch(e){$('shiftError').textContent=e.message;return;}}oldSaveShift();};
+const pensionMode=document.createElement('select');pensionMode.id='pensionMode';pensionMode.innerHTML='<option value="percent">Percentage of gross</option><option value="fixed">Fixed amount per pay period</option>';$('netPension').previousElementSibling.before(pensionMode);pensionMode.value=read('shiftpayNetSettings',{}).pensionMode||'percent';function pensionLabel(){ $('netPension').previousElementSibling.textContent=pensionMode.value==='fixed'?'Pension contribution (£ per period)':'Pension contribution (% of gross pay)';$('netPension').max=pensionMode.value==='fixed'?'':'100';}pensionMode.onchange=()=>{pensionLabel();calculateNet();};pensionLabel();
+const review=document.createElement('dialog');review.className='rate-dialog';review.innerHTML=`<h2>Review detected pay settings</h2><div id="reviewRows"></div><p class="muted">Only select recurring amounts you have verified. Pension method must be confirmed separately.</p><div class="two"><button class="secondary" id="reviewCancel">Cancel</button><button id="reviewApply">Apply selected</button></div>`;document.body.append(review);let detected=[];$('reviewDetectedSettings').onclick=()=>{if(!smartResult)return;detected=[];const salary=smartResult.salary,p=Number($('netFrequency').value),other=Number($('ps_other').value),tax=$('psText').value.match(/\btax\s*code\s*[:|]?\s*(\d{1,4})L\b/i);if(salary>0)detected.push(['Annual salary',salary*p,'salary']);if(other>0)detected.push(['Recurring after-tax deduction',other,'netOther']);if(tax)detected.push(['Estimated tax allowance',Number(tax[1])*10,'netAllowance']);$('reviewRows').replaceChildren();detected.forEach(([label,n],i)=>{const l=document.createElement('label');l.className='check';const c=document.createElement('input');c.type='checkbox';c.dataset.index=i;l.append(c,document.createTextNode(label+' · '+money(n)));$('reviewRows').append(l);});review.showModal();};$('reviewCancel').onclick=()=>review.close();$('reviewApply').onclick=()=>{for(const c of review.querySelectorAll('input:checked')){const [label,n,id]=detected[Number(c.dataset.index)];if(id==='salary'){$('employmentType').value='salary';$('annualSalary').value=n.toFixed(2);$('saveEmployment').click();}else $(id).value=n.toFixed(2);}calculateNet();syncNet();review.close();};
+const breakdown=document.createElement('div');breakdown.className='muted';$('homeGross').after(breakdown);const oldHome35=refreshHome;refreshHome=function(){oldHome35();if(employment.type==='salary'&&employment.annual>0){const base=employment.annual/12;breakdown.textContent='Basic salary '+money(base)+' · Scheduled extras '+money(monthEstimate()-base);breakdown.classList.add('home-financial');}else breakdown.textContent='';};
+refreshHome();calculateNet();
+
+document.querySelector('footer').innerHTML='ShiftPay | Version 3.5<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 3.5';
 })();
 </script>
 
