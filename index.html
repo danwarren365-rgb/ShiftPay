@@ -1350,7 +1350,9 @@ const backupKeys = [
   'shiftpayPayday',
   'shiftpayTheme',
   'shiftpayPaydayRules',
-  'shiftpayPeriodRules'
+  'shiftpayPeriodRules',
+  'shiftpayLeaveAdjustments',
+  'shiftpayPrivacy'
 ];
 
 const backupCard = document.createElement('div');
@@ -1359,7 +1361,7 @@ backupCard.className = 'card';
 backupCard.innerHTML = `
 <h2>Backup & restore</h2>
 <p class="muted">
-Keep your shifts, earnings and preferences safe.
+Export shifts, payslips, holiday records, payroll settings and preferences in one file.
 </p>
 
 <button class="full" onclick="exportBackup()">
@@ -1376,7 +1378,7 @@ accept=".json,application/json"
 style="display:none">
 
 <p class="muted">
-Backups contain your personal work and pay information.
+Backups are not encrypted and contain your personal work and pay information.
 Keep them somewhere safe.
 </p>
 
@@ -1466,7 +1468,9 @@ $('backupFile').addEventListener('change', async event => {
 
       const parsed = JSON.parse(value);
 
-      if (key === 'shiftpayTheme') {
+      if (key === 'shiftpayPrivacy') {
+        if (typeof parsed !== 'boolean') throw new Error('Invalid privacy setting');
+      } else if (key === 'shiftpayTheme') {
         if (!['dark','light'].includes(parsed)) {
           throw new Error('Invalid theme');
         }
@@ -1483,7 +1487,7 @@ $('backupFile').addEventListener('change', async event => {
     }
 
     if (!confirm(
-      'Restore this backup? Matching saved data will be replaced. Export your current data first.'
+      'Restore this backup? Matching saved data will be replaced; missing sections are retained. Export your current data first.'
     )) return;
 
     const previous = {};
@@ -1584,11 +1588,14 @@ const periodLink=document.createElement('button');periodLink.className='full sec
 
 </script>
 <script>
+function leaveAdjustment(r,a){const v=read('shiftpayLeaveAdjustments',{})[pdISO(a)+'|'+r.unit]||{};return {carry:Number.isFinite(v.carry)&&v.carry>=0?v.carry:0,manual:Number.isFinite(v.manual)&&v.manual>=0?v.manual:0};}
+</script>
+<script>
 (()=>{
 const key='shiftpayLeaveRules';backupKeys.push(key);
 let rules=read(key,null),offset=0;
 const card=document.createElement('div');card.className='card';card.id='annualLeaveCard';
-card.innerHTML=`<h2>Annual leave tracker</h2><p class="muted">Enter your employer's annual allowance. Saved paid holidays count towards it unless excluded below.</p><label for="leaveUnit">Allowance unit</label><select id="leaveUnit"><option value="days">Days</option><option value="hours">Hours</option></select><label for="leaveAllowance">Annual entitlement</label><input id="leaveAllowance" type="number" min="0" step="0.25" placeholder="Enter allowance"><label for="leaveStart">Holiday year start date</label><input id="leaveStart" type="date"><label class="check"><input id="leaveExcludeBH" type="checkbox" checked>Exclude standard England & Wales bank holidays from allowance</label><button class="full" id="leaveSave">Save holiday settings</button><p id="leaveStatus" role="status"></p><div class="monthbar"><button id="leavePrev" aria-label="Previous holiday year">&#10094;</button><strong id="leaveYear" style="text-align:center"></strong><button id="leaveNext" aria-label="Next holiday year">&#10095;</button></div><button class="full secondary" id="leaveCurrent">Current holiday year</button><div class="muted">Remaining after booked leave</div><div class="total" id="leaveRemaining">Not set</div><div class="result"><span>Entitlement</span><strong id="leaveTotal">—</strong></div><div class="result"><span>Taken (before today)</span><strong id="leaveTaken">—</strong></div><div class="result"><span>Booked (today onwards)</span><strong id="leaveBooked">—</strong></div><p class="muted">Days mode counts each paid holiday date as one day; use hours for partial days. Only saved calendar entries count. The same allowance is assumed for each year; carry-over and accrual are not calculated. Bank holiday markers do not change shifts or pay.</p>`;
+card.innerHTML=`<h2>Annual leave tracker</h2><p class="muted">Enter your employer's annual allowance. Saved paid holidays count towards it unless excluded below.</p><label for="leaveUnit">Allowance unit</label><select id="leaveUnit"><option value="days">Days</option><option value="hours">Hours</option></select><label for="leaveAllowance">Annual entitlement</label><input id="leaveAllowance" type="number" min="0" step="0.25" placeholder="Enter allowance"><label for="leaveStart">Holiday year start date</label><input id="leaveStart" type="date"><label class="check"><input id="leaveExcludeBH" type="checkbox" checked>Exclude standard England & Wales bank holidays from allowance</label><button class="full" id="leaveSave">Save holiday settings</button><p id="leaveStatus" role="status"></p><div class="monthbar"><button id="leavePrev" aria-label="Previous holiday year">&#10094;</button><strong id="leaveYear" style="text-align:center"></strong><button id="leaveNext" aria-label="Next holiday year">&#10095;</button></div><button class="full secondary" id="leaveCurrent">Current holiday year</button><div class="muted">Remaining after booked leave</div><div class="total" id="leaveRemaining">Not set</div><div class="result"><span>Entitlement</span><strong id="leaveTotal">—</strong></div><div class="result"><span>Taken (before today)</span><strong id="leaveTaken">—</strong></div><div class="result"><span>Booked (today onwards)</span><strong id="leaveBooked">—</strong></div><p class="muted">Days mode counts each paid holiday date as one day; use hours for partial days. Only saved calendar entries count. The same allowance is assumed for each year; manual carry-over and prior leave can be entered on Home; accrual is not calculated. Bank holiday markers do not change shifts or pay.</p>`;
 $('calendarPage').appendChild(card);
 const jump=document.createElement('button');jump.className='full secondary';jump.textContent='Annual leave tracker';jump.onclick=()=>card.scrollIntoView({behavior:'smooth'});$('calendarPage').children[1].appendChild(jump);
 const link=jump.cloneNode(true);link.onclick=()=>{openApp('calendar');card.scrollIntoView({behavior:'smooth'})};$('settingsPage').children[1].appendChild(link);
@@ -1597,7 +1604,7 @@ const valid=r=>r&&['days','hours'].includes(r.unit)&&Number.isFinite(r.allowance
 if(!valid(rules))rules=null;
 $('leaveUnit').value=rules?.unit||'days';$('leaveAllowance').value=rules?.allowance??'';$('leaveStart').value=rules?.start||pdISO(pdDate(new Date().getFullYear(),0,1));$('leaveExcludeBH').checked=rules?.exclude??true;
 function bounds(r,t,o){let a=new Date(pdParse(r.start)*DAYMS),y=new Date(t*DAYMS).getUTCFullYear(),m=a.getUTCMonth(),d=a.getUTCDate();let at=y=>Math.min(pdDate(y,m,d),pdDate(y,m+1,0));if(t<at(y))y--;y+=o;return [at(y),at(y+1)-1]}
-function render(){if(!rules){$('leaveYear').textContent='Set holiday year';return}let t=pdToday(),[a,b]=bounds(rules,t,offset),taken=0,booked=0;for(const [k,s] of Object.entries(shifts)){let d=pdParse(k);if(!Number.isFinite(d)||d<a||d>b||s.type!=='Holiday'||!(s.hours>0))continue;if(rules.exclude&&pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d))continue;let amount=rules.unit==='days'?1:Number(s.hours);if(d<t)taken+=amount;else booked+=amount}let fmt=n=>Number(n.toFixed(2))+' '+rules.unit;let date=d=>new Date(d*DAYMS).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});$('leaveYear').textContent=date(a)+' – '+date(b);$('leaveTotal').textContent=fmt(rules.allowance);$('leaveTaken').textContent=fmt(taken);$('leaveBooked').textContent=fmt(booked);$('leaveRemaining').textContent=fmt(rules.allowance-taken-booked)}
+function render(){if(!rules){$('leaveYear').textContent='Set holiday year';return}let t=pdToday(),[a,b]=bounds(rules,t,offset),taken=0,booked=0;for(const [k,s] of Object.entries(shifts)){let d=pdParse(k);if(!Number.isFinite(d)||d<a||d>b||s.type!=='Holiday'||!(s.hours>0))continue;if(rules.exclude&&pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d))continue;let amount=rules.unit==='days'?1:Number(s.hours);if(d<t)taken+=amount;else booked+=amount}const adj=leaveAdjustment(rules,a);taken+=adj.manual;let fmt=n=>Number(n.toFixed(2))+' '+rules.unit;let date=d=>new Date(d*DAYMS).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});$('leaveYear').textContent=date(a)+' – '+date(b);$('leaveTotal').textContent=fmt(rules.allowance+adj.carry);$('leaveTaken').textContent=fmt(taken);$('leaveBooked').textContent=fmt(booked);$('leaveRemaining').textContent=fmt(rules.allowance+adj.carry-taken-booked)}
 $('leaveSave').onclick=()=>{let r={unit:$('leaveUnit').value,allowance:Number($('leaveAllowance').value),start:$('leaveStart').value,exclude:$('leaveExcludeBH').checked};if(!$('leaveAllowance').value||!valid(r)){$('leaveStatus').textContent='Enter a valid allowance and start date.';return}if(!store(key,r))return;rules=r;offset=0;$('leaveStatus').textContent='Holiday settings saved.';render()};
 $('leavePrev').onclick=()=>{offset=Math.max(-20,offset-1);render()};$('leaveNext').onclick=()=>{offset=Math.min(20,offset+1);render()};$('leaveCurrent').onclick=()=>{offset=0;render()};
 const old=renderCalendar;renderCalendar=function(){old();const holidays=pdHolidays(year);document.querySelectorAll('#calendar .day').forEach((btn,i)=>{if(holidays.has(pdDate(year,month,i+1))){let mark=document.createElement('small');mark.textContent='BH';mark.style.color='inherit';mark.style.fontWeight='bold';btn.appendChild(mark);btn.setAttribute('aria-label',btn.getAttribute('aria-label')+' bank holiday')}});render()};
@@ -1759,11 +1766,19 @@ const previousHistory=history;history=function(){previousHistory();renderActual(
 const allowanceCard=document.createElement('div');allowanceCard.className='card';holidayCard.after(allowanceCard);
 allowanceCard.innerHTML='<h2>Holiday allowance</h2><p class="muted" id="homeLeaveYear"></p><div class="total" id="homeLeaveRemaining"></div><div id="homeLeaveBar" role="img" aria-label="Holiday allowance breakdown" style="display:flex;height:10px;border-radius:10px;overflow:hidden;margin:12px 0;background:#334155"></div><div id="homeLeaveRows"></div><button class="full secondary" id="homeLeaveSettings">Manage holiday allowance</button>';
 $('homeLeaveSettings').onclick=()=>{openApp('calendar');$('annualLeaveCard').scrollIntoView({behavior:'smooth'});};
-function renderHomeLeave(){const r=read('shiftpayLeaveRules',null),t=pdToday(),rows=$('homeLeaveRows'),bar=$('homeLeaveBar');rows.replaceChildren();bar.replaceChildren();if(!r||!['days','hours'].includes(r.unit)||!Number.isFinite(r.allowance)||r.allowance<0||!Number.isFinite(pdParse(r.start))){$('homeLeaveYear').textContent='Set your annual entitlement and holiday year.';$('homeLeaveRemaining').textContent='Not set';bar.hidden=true;return;}bar.hidden=false;const anchor=new Date(pdParse(r.start)*DAYMS),m=anchor.getUTCMonth(),d=anchor.getUTCDate();let y=new Date(t*DAYMS).getUTCFullYear();const at=y=>Math.min(pdDate(y,m,d),pdDate(y,m+1,0));if(t<at(y))y--;const a=at(y),b=at(y+1)-1;let taken=0,booked=0;for(const [k,v] of Object.entries(shifts)){const n=pdParse(k);if(!Number.isFinite(n)||n<a||n>b||v?.type!=='Holiday'||!(v.hours>0))continue;if(r.exclude&&pdHolidays(new Date(n*DAYMS).getUTCFullYear()).has(n))continue;const q=r.unit==='days'?1:Number(v.hours);if(n<t)taken+=q;else booked+=q;}const remaining=r.allowance-taken-booked,fmt=n=>Number(n.toFixed(2))+' '+(n===1?r.unit.slice(0,-1):r.unit);$('homeLeaveYear').textContent=fmtDay(a)+' – '+fmtDay(b);$('homeLeaveRemaining').textContent=fmt(Math.abs(remaining))+(remaining<0?' over allowance':' remaining');const total=Math.max(r.allowance,taken+booked);for(const [n,c] of [[taken,'#64748b'],[booked,'#f59e0b'],[Math.max(0,remaining),'#34d399']]){const part=document.createElement('div');part.style.width=(total?100*n/total:0)+'%';part.style.background=c;bar.append(part);}bar.setAttribute('aria-label','Taken '+fmt(taken)+', booked '+fmt(booked)+', remaining '+fmt(remaining));for(const [label,n] of [['Annual entitlement',r.allowance],['Holidays taken',taken],['Holidays booked',booked],['Remaining allowance',remaining]]){const row=document.createElement('div');row.className='result';const l=document.createElement('span'),v=document.createElement('strong');l.textContent=label;v.textContent=fmt(n);row.append(l,v);rows.append(row);}}
+let homeLeaveOffset=0;
+function renderHomeLeave(){const r=read('shiftpayLeaveRules',null),t=pdToday(),rows=$('homeLeaveRows'),bar=$('homeLeaveBar');rows.replaceChildren();bar.replaceChildren();if(!r||!['days','hours'].includes(r.unit)||!Number.isFinite(r.allowance)||r.allowance<0||!Number.isFinite(pdParse(r.start))){$('homeLeaveYear').textContent='Set your annual entitlement and holiday year.';$('homeLeaveRemaining').textContent='Not set';bar.hidden=true;$('homeLeaveAdjust').hidden=true;delete $('homeLeaveAdjust').dataset.key;return;}bar.hidden=false;$('homeLeaveAdjust').hidden=false;const anchor=new Date(pdParse(r.start)*DAYMS),m=anchor.getUTCMonth(),d=anchor.getUTCDate();let y=new Date(t*DAYMS).getUTCFullYear();const at=y=>Math.min(pdDate(y,m,d),pdDate(y,m+1,0));if(t<at(y))y--;y+=homeLeaveOffset;const a=at(y),b=at(y+1)-1;let taken=0,booked=0;for(const [k,v] of Object.entries(shifts)){const n=pdParse(k);if(!Number.isFinite(n)||n<a||n>b||v?.type!=='Holiday'||!(v.hours>0))continue;if(r.exclude&&pdHolidays(new Date(n*DAYMS).getUTCFullYear()).has(n))continue;const q=r.unit==='days'?1:Number(v.hours);if(n<t)taken+=q;else booked+=q;}const adj=leaveAdjustment(r,a);taken+=adj.manual;const entitlement=r.allowance+adj.carry;const remaining=entitlement-taken-booked,fmt=n=>Number(n.toFixed(2))+' '+(n===1?r.unit.slice(0,-1):r.unit);if(!$('homeLeaveAdjust').open||$('homeLeaveAdjust').dataset.key!==pdISO(a)+'|'+r.unit){$('homeLeaveCarry').value=adj.carry;$('homeLeaveManual').value=adj.manual;}$('homeLeaveAdjust').dataset.key=pdISO(a)+'|'+r.unit;$('homeLeaveYear').textContent=fmtDay(a)+' – '+fmtDay(b);$('homeLeaveRemaining').textContent=fmt(Math.abs(remaining))+(remaining<0?' over allowance':' remaining');const total=Math.max(entitlement,taken+booked);for(const [n,c] of [[taken,'#64748b'],[booked,'#f59e0b'],[Math.max(0,remaining),'#34d399']]){const part=document.createElement('div');part.style.width=(total?100*n/total:0)+'%';part.style.background=c;bar.append(part);}bar.setAttribute('aria-label','Taken '+fmt(taken)+', booked '+fmt(booked)+', remaining '+fmt(remaining));for(const [label,n] of [['Annual entitlement',r.allowance],['Carry-over',adj.carry],['Prior leave adjustment',adj.manual],['Holidays taken',taken],['Holidays booked',booked],['Remaining allowance',remaining]]){const row=document.createElement('div');row.className='result';const l=document.createElement('span'),v=document.createElement('strong');l.textContent=label;v.textContent=fmt(n);row.append(l,v);rows.append(row);}}
+
+
+const yearNav=document.createElement('div');yearNav.className='monthbar';yearNav.innerHTML='<button id="homeLeavePrev" aria-label="Previous holiday year">&#10094;</button><button id="homeLeaveNow" class="secondary">Current year</button><button id="homeLeaveNext" aria-label="Next holiday year">&#10095;</button>';$('homeLeaveYear').before(yearNav);
+const adjust=document.createElement('details');adjust.id='homeLeaveAdjust';adjust.innerHTML='<summary>Adjust this holiday year</summary><p class="muted">Use the allowance unit shown above. Enter only leave not already in your calendar. Carry-over must be approved by your employer.</p><label for="homeLeaveCarry">Carry-over</label><input id="homeLeaveCarry" type="number" min="0" step="0.25"><label for="homeLeaveManual">Previously taken leave</label><input id="homeLeaveManual" type="number" min="0" step="0.25"><button class="full secondary" id="homeLeaveAdjustSave">Save adjustments</button><p id="homeLeaveAdjustStatus" role="status"></p>';$('homeLeaveSettings').before(adjust);
+$('homeLeavePrev').onclick=()=>{homeLeaveOffset=Math.max(-20,homeLeaveOffset-1);renderHomeLeave()};$('homeLeaveNext').onclick=()=>{homeLeaveOffset=Math.min(20,homeLeaveOffset+1);renderHomeLeave()};$('homeLeaveNow').onclick=()=>{homeLeaveOffset=0;renderHomeLeave()};
+$('homeLeaveAdjustSave').onclick=()=>{const c=$('homeLeaveCarry'),m=$('homeLeaveManual'),k=adjust.dataset.key;if(!k||!c.checkValidity()||!m.checkValidity()||c.value===''||m.value==='')return;const data=read('shiftpayLeaveAdjustments',{});data[k]={carry:Number(c.value),manual:Number(m.value)};if(store('shiftpayLeaveAdjustments',data)){$('homeLeaveAdjustStatus').textContent='Adjustments saved.';renderCalendar();renderHomeLeave();}};
+const privacy=document.createElement('button');privacy.className='full secondary';$('homeMonth').after(privacy);function privacyRender(){const on=read('shiftpayPrivacy',false)===true;document.body.classList.toggle('home-private',on);privacy.textContent=on?'Show earnings':'Hide earnings';privacy.setAttribute('aria-pressed',String(on));}privacy.onclick=()=>{store('shiftpayPrivacy',!read('shiftpayPrivacy',false));privacyRender()};const privacyStyle=document.createElement('style');privacyStyle.textContent='.home-private #homeGross,.home-private #homeActualCard .total,.home-private #homeActualCard details,.home-private #homePage .upcoming-pay{visibility:hidden}';document.head.append(privacyStyle);privacyRender();
 
 const previousRefresh=refreshHome;refreshHome=function(){previousRefresh();renderHolidays();renderActual();renderHomeLeave();};history();renderHolidays();renderHomeLeave();
 
-document.querySelector('footer').innerHTML='ShiftPay | Version 3.0<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 3.0';
+document.querySelector('footer').innerHTML='ShiftPay | Version 3.1<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 3.1';
 })();
 </script>
 
