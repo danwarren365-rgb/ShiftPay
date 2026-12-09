@@ -1093,7 +1093,7 @@ homePage.innerHTML=`
 <div class="muted">Planned gross earnings</div>
 <div class="total" id="homeGross">£0.00</div>
 <div class="muted">Based on your scheduled shifts</div>
-<button class="full" id="homeEstimate47">Estimate take-home pay</button>
+<button class="full" id="homeEstimate47">View estimated take-home pay</button>
 </div>
 
 <div class="stats" style="margin-bottom:22px">
@@ -1817,7 +1817,7 @@ function monthEstimate(){let gross=0,extras=0;const prefix=year+'-'+String(month
 function syncNet(){const src=netEstimateSource;let gross,frequency='12';if(src==='period'||src==='salary'){const {b,r}=periodTotals();if(!b){$('syncNote').textContent='Set payroll dates first.';return;}frequency=({monthly:'12','7':'52','14':'26','28':'13'})[periodRules.cycle];if(src==='salary'&&!(employment.annual>0)){ $('syncNote').textContent='Set an annual salary in work settings first.';return;}gross=src==='salary'?salaryExtras(r,Number(frequency)):r.gross;}else if(src==='calendar'){gross=monthEstimate();}else{$('syncNote').textContent='Manual amount — not automatically replaced.';$('netGross').readOnly=false;$('netFrequency').disabled=false;return;} $('netGross').readOnly=true;$('netFrequency').disabled=true;$('netFrequency').value=frequency;$('netGross').value=gross.toFixed(2);$('syncNote').textContent='Automatically synced to '+(src==='calendar'?$('monthTitle').textContent:$('periodLabel').textContent)+'.';calculateNet();}
 $('earningsSource').onchange=()=>{setSource($('earningsSource').value);syncNet();};
 $('saveEmployment').onclick=()=>{const type=$('employmentType').value,annual=Number($('annualSalary').value);if(type==='salary'&&!(annual>0)){ $('employmentStatus').textContent='Enter a positive annual salary.';return;}if(!store('shiftpayEmployment',{type,annual}))return;employment={type,annual};$('employmentStatus').textContent='Saved. Salary estimates assume full contractual pay; unpaid leave is not automatically deducted.';renderCalendar();refreshHome();renderPeriod();syncNet();};
-useCalendarPay=function(){setSource('calendar');syncNet();selectEarnings(0);};$('homeEstimate47').onclick=()=>{setSource('calendar');openApp('net');useCalendarPay();};estimatePeriod=function(){setSource('period');syncNet();selectEarnings(0);$('netGross').closest('.card').scrollIntoView({behavior:'smooth'});};
+useCalendarPay=function(){setSource('calendar');syncNet();selectEarnings(0);};$('homeEstimate47').onclick=()=>{setSource('calendar');openApp('net');useCalendarPay();requestAnimationFrame(()=>chartCard.scrollIntoView({behavior:'smooth',block:'start'}));};estimatePeriod=function(){setSource('period');syncNet();selectEarnings(0);$('netGross').closest('.card').scrollIntoView({behavior:'smooth'});};
 const syncPeriodRender=renderPeriod;renderPeriod=function(){syncPeriodRender();syncNet();};
 const syncCalendarRender=renderCalendar;renderCalendar=function(){syncCalendarRender();if(employment.type==='salary'&&employment.annual>0)$('monthPay').textContent=money(monthEstimate());renderPeriod();};
 const syncOpen=openApp;openApp=function(page){syncOpen(page);if(page==='net')syncNet();};showPage=openApp;
@@ -1885,7 +1885,7 @@ const pensionHint39=document.createElement('p');pensionHint39.className='muted';
 const oldAdjust39=pdAdjust;pdAdjust=function(d,mode){const bank=read('shiftpayBankAdjust','same');if(bank==='same')return oldAdjust39(d,mode);if(mode!=='none')while([0,6].includes(pdWeek(d)))d+=mode==='next'?1:-1;if(bank!=='none'&&pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d)){const step=bank==='next'?1:-1;do{d+=step;}while(!pdWorking(d));}return d;};
 loadShift();renderCalendar();refreshHome();
 
-document.querySelector('footer').innerHTML='ShiftPay | Version 4.7<br>© 2026 Daniel Warren. All rights reserved.<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 4.7';const copyright44=document.createElement('p');copyright44.className='muted';copyright44.textContent='© 2026 Daniel Warren. All rights reserved.';$('settingsPage').lastElementChild.appendChild(copyright44);
+document.querySelector('footer').innerHTML='ShiftPay | Version 4.8<br>© 2026 Daniel Warren. All rights reserved.<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 4.8';const copyright44=document.createElement('p');copyright44.className='muted';copyright44.textContent='© 2026 Daniel Warren. All rights reserved.';$('settingsPage').lastElementChild.appendChild(copyright44);
 })();
 </script>
 
@@ -1904,5 +1904,25 @@ document.querySelector('footer').innerHTML='ShiftPay | Version 4.7<br>© 2026 Da
 </script>
 <style>input[type=checkbox],input[type=radio]{accent-color:#34d399}select{color-scheme:dark}body.light select{color-scheme:light}#setupWizard{scroll-padding:20px;max-height:calc(100dvh - 32px)}#setupWizard input,#setupWizard select{scroll-margin:20px}</style>
 <style>#setupWizard{max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#6aab98 transparent} @media (max-height:500px){#setupWizard{padding:14px;max-height:calc(100dvh - 16px)}#setupWizard h2{margin:10px 0 6px}}</style>
+<style>
+.sp-picker48{width:min(92vw,480px);max-height:85dvh;overflow:auto;margin:auto;padding:18px;background:#12352f;color:#f8fafc;border:2px solid #34d399;border-radius:20px;overscroll-behavior:contain}.sp-picker48::backdrop{background:#050b16b8;backdrop-filter:blur(5px)}.sp-picker48 button.sp-option48{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;margin:8px 0;padding:15px;background:#0b211e;color:#f8fafc;border:1px solid #427267;font-size:16px;font-weight:500}.sp-picker48 button[aria-pressed=true]{border-color:#34d399;color:#a7f3d0;background:#16483c}.sp-picker48 button:disabled{opacity:.45}.sp-picker48 button:focus-visible{outline:2px solid #34d399;outline-offset:2px}body.light .sp-picker48{background:#e8faf2;color:#172033}body.light .sp-picker48 button.sp-option48{background:white;color:#172033;border-color:#9bbfb2}body.light .sp-picker48 button[aria-pressed=true]{background:#d1fae5;border-color:#059669;color:#065f46}#appPayRing{scroll-margin-top:20px}
+</style><script>
+(()=>{
+let active=null;
+function openPicker(select){
+ if(active||select.matches(':disabled')||select.multiple||select.size>1)return;
+ const d=document.createElement('dialog');active=d;d.className='sp-picker48';
+ const h=document.createElement('h2');h.id='spPickerTitle48';h.textContent=select.labels?.[0]?.textContent.trim()|| (select.previousElementSibling?.tagName==='LABEL'?select.previousElementSibling.textContent.trim():'Choose an option');d.setAttribute('aria-labelledby',h.id);d.append(h);
+ let selectedButton=null;
+ Array.from(select.options).forEach((option,index)=>{if(option.hidden||option.parentElement.hidden) return;const b=document.createElement('button');b.type='button';b.className='sp-option48';b.disabled=option.disabled||(option.parentElement.tagName==='OPTGROUP'&&option.parentElement.disabled);const chosen=index===select.selectedIndex;b.setAttribute('aria-pressed',String(chosen));const label=document.createElement('span');label.textContent=option.label;b.append(label);if(chosen){const tick=document.createElement('span');tick.textContent='✓';tick.setAttribute('aria-hidden','true');b.append(tick);selectedButton=b;}b.onclick=()=>{const changed=select.selectedIndex!==index;select.selectedIndex=index;d.close();if(changed){select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}};d.append(b);});
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='full secondary';cancel.textContent='Cancel';cancel.onclick=()=>d.close();d.append(cancel);d.addEventListener('close',()=>{active=null;d.remove();if(select.isConnected&&select.getClientRects().length)select.focus({preventScroll:true});},{once:true});document.body.append(d);d.showModal();(selectedButton&&!selectedButton.disabled?selectedButton:d.querySelector('button:not(:disabled)'))?.focus({preventScroll:true});
+}
+// Keep native selects as the source of truth, including dynamically created controls.
+function target(e){return e.target instanceof HTMLSelectElement&&!e.target.multiple&&e.target.size<=1&&!e.target.matches(':disabled')?e.target:null;}
+document.addEventListener('pointerdown',e=>{const s=target(e);if(s&&e.button===0){e.preventDefault();openPicker(s);}},true);
+document.addEventListener('click',e=>{const s=target(e);if(s){e.preventDefault();openPicker(s);}},true);
+document.addEventListener('keydown',e=>{const s=target(e);if(s&&['Enter',' ','ArrowDown','ArrowUp','F4'].includes(e.key)){e.preventDefault();openPicker(s);}},true);
+})();
+</script>
 </body>
 </html>
