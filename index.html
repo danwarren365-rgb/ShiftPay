@@ -699,7 +699,7 @@ Postgraduate loan
 <label>Other after-tax deductions (£)</label>
 <input type="number" id="netOther" value="0" min="0">
 
-<button class="full" onclick="calculateNet()">Calculate take-home pay</button>
+<button class="full" id="calculateNet49" onclick="calculateNet()">Calculate take-home pay</button>
 <p id="netError" class="error"></p>
 </div>
 
@@ -1885,7 +1885,7 @@ const pensionHint39=document.createElement('p');pensionHint39.className='muted';
 const oldAdjust39=pdAdjust;pdAdjust=function(d,mode){const bank=read('shiftpayBankAdjust','same');if(bank==='same')return oldAdjust39(d,mode);if(mode!=='none')while([0,6].includes(pdWeek(d)))d+=mode==='next'?1:-1;if(bank!=='none'&&pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d)){const step=bank==='next'?1:-1;do{d+=step;}while(!pdWorking(d));}return d;};
 loadShift();renderCalendar();refreshHome();
 
-document.querySelector('footer').innerHTML='ShiftPay | Version 4.8<br>© 2026 Daniel Warren. All rights reserved.<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 4.8';const copyright44=document.createElement('p');copyright44.className='muted';copyright44.textContent='© 2026 Daniel Warren. All rights reserved.';$('settingsPage').lastElementChild.appendChild(copyright44);
+document.querySelector('footer').innerHTML='ShiftPay | Version 4.9<br>© 2026 Daniel Warren. All rights reserved.<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 4.9';const copyright44=document.createElement('p');copyright44.className='muted';copyright44.textContent='© 2026 Daniel Warren. All rights reserved.';$('settingsPage').lastElementChild.appendChild(copyright44);
 })();
 </script>
 
@@ -1922,6 +1922,23 @@ function target(e){return e.target instanceof HTMLSelectElement&&!e.target.multi
 document.addEventListener('pointerdown',e=>{const s=target(e);if(s&&e.button===0){e.preventDefault();openPicker(s);}},true);
 document.addEventListener('click',e=>{const s=target(e);if(s){e.preventDefault();openPicker(s);}},true);
 document.addEventListener('keydown',e=>{const s=target(e);if(s&&['Enter',' ','ArrowDown','ArrowUp','F4'].includes(e.key)){e.preventDefault();openPicker(s);}},true);
+})();
+</script>
+<style>
+#netFeedback49{position:fixed;bottom:calc(82px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(92vw,440px);z-index:120;background:#12352f;color:#a7f3d0;border:1.5px solid #34d399;border-radius:14px;padding:14px 16px;box-shadow:0 6px 24px #0006;font-weight:600;pointer-events:none}#netFeedback49[hidden]{display:none}body.light #netFeedback49{background:#e8faf2;color:#065f46}#netPage .card:has(#appPayRing){scroll-margin-top:16px}
+</style><script>
+(()=>{
+ const button=$('calculateNet49'),notice=document.createElement('div');notice.id='netFeedback49';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');notice.hidden=true;document.body.append(notice);let timer;
+ button.onclick=()=>{
+  clearTimeout(timer);notice.hidden=true;notice.textContent='';
+  const ids=['netGross','netAllowance','netPension','netOther'];
+  if(ids.some(id=>$(id).value.trim()==='')){$('netError').textContent='Please enter all required amounts.';return;}
+  calculateNet();
+  if($('netError').textContent.trim())return;
+  notice.hidden=false;notice.textContent='✓ Take-home pay updated · '+$('netTotal').textContent;
+  chartCard.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+  timer=setTimeout(()=>{notice.hidden=true;notice.textContent='';},3000);
+ };
 })();
 </script>
 </body>
