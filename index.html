@@ -1885,7 +1885,7 @@ const pensionHint39=document.createElement('p');pensionHint39.className='muted';
 const oldAdjust39=pdAdjust;pdAdjust=function(d,mode){const bank=read('shiftpayBankAdjust','same');if(bank==='same')return oldAdjust39(d,mode);if(mode!=='none')while([0,6].includes(pdWeek(d)))d+=mode==='next'?1:-1;if(bank!=='none'&&pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d)){const step=bank==='next'?1:-1;do{d+=step;}while(!pdWorking(d));}return d;};
 loadShift();renderCalendar();refreshHome();
 
-document.querySelector('footer').innerHTML='ShiftPay | Version 4.9<br>© 2026 Daniel Warren. All rights reserved.<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 4.9';const copyright44=document.createElement('p');copyright44.className='muted';copyright44.textContent='© 2026 Daniel Warren. All rights reserved.';$('settingsPage').lastElementChild.appendChild(copyright44);
+document.querySelector('footer').innerHTML='ShiftPay | Version 5.0<br>© 2026 Daniel Warren. All rights reserved.<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 5.0';const copyright44=document.createElement('p');copyright44.className='muted';copyright44.textContent='© 2026 Daniel Warren. All rights reserved.';$('settingsPage').lastElementChild.appendChild(copyright44);
 })();
 </script>
 
@@ -1915,11 +1915,26 @@ function openPicker(select){
  const h=document.createElement('h2');h.id='spPickerTitle48';h.textContent=select.labels?.[0]?.textContent.trim()|| (select.previousElementSibling?.tagName==='LABEL'?select.previousElementSibling.textContent.trim():'Choose an option');d.setAttribute('aria-labelledby',h.id);d.append(h);
  let selectedButton=null;
  Array.from(select.options).forEach((option,index)=>{if(option.hidden||option.parentElement.hidden) return;const b=document.createElement('button');b.type='button';b.className='sp-option48';b.disabled=option.disabled||(option.parentElement.tagName==='OPTGROUP'&&option.parentElement.disabled);const chosen=index===select.selectedIndex;b.setAttribute('aria-pressed',String(chosen));const label=document.createElement('span');label.textContent=option.label;b.append(label);if(chosen){const tick=document.createElement('span');tick.textContent='✓';tick.setAttribute('aria-hidden','true');b.append(tick);selectedButton=b;}b.onclick=()=>{const changed=select.selectedIndex!==index;select.selectedIndex=index;d.close();if(changed){select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}};d.append(b);});
- const cancel=document.createElement('button');cancel.type='button';cancel.className='full secondary';cancel.textContent='Cancel';cancel.onclick=()=>d.close();d.append(cancel);d.addEventListener('close',()=>{active=null;d.remove();if(select.isConnected&&select.getClientRects().length)select.focus({preventScroll:true});},{once:true});document.body.append(d);d.showModal();(selectedButton&&!selectedButton.disabled?selectedButton:d.querySelector('button:not(:disabled)'))?.focus({preventScroll:true});
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='full secondary';cancel.textContent='Cancel';cancel.onclick=()=>d.close();d.append(cancel);d.addEventListener('close',()=>{active=null;d.remove();const trigger=proxies.get(select);if(trigger?.isConnected&&trigger.getClientRects().length)trigger.focus({preventScroll:true});},{once:true});document.body.append(d);d.showModal();(selectedButton&&!selectedButton.disabled?selectedButton:d.querySelector('button:not(:disabled)'))?.focus({preventScroll:true});
 }
 // Keep native selects as the source of truth, including dynamically created controls.
 function target(e){return e.target instanceof HTMLSelectElement&&!e.target.multiple&&e.target.size<=1&&!e.target.matches(':disabled')?e.target:null;}
-document.addEventListener('pointerdown',e=>{const s=target(e);if(s&&e.button===0){e.preventDefault();openPicker(s);}},true);
+// Open on a completed tap, using a real button rather than native select activation.
+const proxies=new Map();
+function syncPickers(){
+ for(const [s,b] of proxies){if(!s.isConnected){b.remove();proxies.delete(s);}}
+ document.querySelectorAll('select:not([multiple])').forEach(s=>{
+  if(s.size>1)return;
+  let b=proxies.get(s);
+  if(!b){b=document.createElement('button');b.type='button';b.className='sp-select50';b.setAttribute('aria-haspopup','dialog');s.after(b);s.classList.add('sp-native50');proxies.set(s,b);b.onclick=()=>openPicker(s);}
+  const label=s.selectedOptions[0]?.label||'Choose an option';if(b.textContent!==label)b.textContent=label;
+  const disabled=s.matches(':disabled'),hidden=s.hidden||s.classList.contains('hidden')||s.style.display==='none';if(b.disabled!==disabled)b.disabled=disabled;if(b.hidden!==hidden)b.hidden=hidden;
+ });
+}
+const observer=new MutationObserver(syncPickers);observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','disabled','hidden','style']});
+document.addEventListener('change',syncPickers);document.addEventListener('input',syncPickers);syncPickers();
+// Programmatic value changes do not emit events.
+setInterval(syncPickers,250);
 document.addEventListener('click',e=>{const s=target(e);if(s){e.preventDefault();openPicker(s);}},true);
 document.addEventListener('keydown',e=>{const s=target(e);if(s&&['Enter',' ','ArrowDown','ArrowUp','F4'].includes(e.key)){e.preventDefault();openPicker(s);}},true);
 })();
@@ -1941,5 +1956,6 @@ document.addEventListener('keydown',e=>{const s=target(e);if(s&&['Enter',' ','Ar
  };
 })();
 </script>
+<style>.sp-native50{display:none!important}.sp-select50{display:block;width:100%;text-align:left;font-size:16px;font-weight:400;padding:13px 32px 13px 13px;background:var(--app-bg);color:var(--app-text);border:1px solid var(--app-border);border-radius:12px;position:relative;touch-action:manipulation}.sp-select50:after{content:"⌄";position:absolute;right:12px;top:12px}.sp-select50[hidden]{display:none!important}.sp-select50:disabled{opacity:.5}</style>
 </body>
 </html>
