@@ -1884,7 +1884,7 @@ const pensionHint39=document.createElement('p');pensionHint39.className='muted';
 const oldAdjust39=pdAdjust;pdAdjust=function(d,mode){const bank=read('shiftpayBankAdjust','same');if(bank==='same')return oldAdjust39(d,mode);if(mode!=='none')while([0,6].includes(pdWeek(d)))d+=mode==='next'?1:-1;if(bank!=='none'&&pdHolidays(new Date(d*DAYMS).getUTCFullYear()).has(d)){const step=bank==='next'?1:-1;do{d+=step;}while(!pdWorking(d));}return d;};
 loadShift();renderCalendar();refreshHome();
 
-document.querySelector('footer').innerHTML='ShiftPay | Version 4.3<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 4.3';
+document.querySelector('footer').innerHTML='ShiftPay | Version 4.4<br>© 2026 Daniel Warren. All rights reserved.<br>Your data stays in this browser';$('settingsPage').lastElementChild.querySelector('p').textContent='Version 4.4';const copyright44=document.createElement('p');copyright44.className='muted';copyright44.textContent='© 2026 Daniel Warren. All rights reserved.';$('settingsPage').lastElementChild.appendChild(copyright44);
 })();
 </script>
 
