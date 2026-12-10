@@ -1,8 +1,7 @@
-
 {
   "id": "/ShiftPay/",
-  "name": "ShiftPay",
-  "short_name": "ShiftPay",
+  "name": "ShiftClear",
+  "short_name": "ShiftClear",
   "description": "Your work. Your money. Your future.",
   "start_url": "/ShiftPay/",
   "scope": "/ShiftPay/",

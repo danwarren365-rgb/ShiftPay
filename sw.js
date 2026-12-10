@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'shiftpay-v1.5';
+const CACHE_NAME = 'shiftpay-v5.5';
 
 const APP_FILES = [
   './',
