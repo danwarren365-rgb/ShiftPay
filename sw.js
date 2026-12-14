@@ -1,5 +1,7 @@
 
-const CACHE_NAME = 'shiftpay-v5.5';
+const LEGACY_SCOPE = self.registration.scope.endsWith('/ShiftPay/') || /^https?:\/\/[^/]+\/$/.test(self.registration.scope);
+const CACHE_PREFIX = LEGACY_SCOPE ? 'shiftpay-' : 'shiftclear-scope:' + self.registration.scope + ':';
+const CACHE_NAME = CACHE_PREFIX + 'v5.6-preview.29';
 
 const APP_FILES = [
   './',
@@ -12,7 +14,7 @@ const APP_FILES = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_FILES))
+      .then(cache => cache.addAll(APP_FILES.map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -23,7 +25,7 @@ self.addEventListener('activate', event => {
       Promise.all(
         keys
           .filter(key =>
-            key.startsWith('shiftpay-') &&
+            key.startsWith(CACHE_PREFIX) &&
             key !== CACHE_NAME
           )
           .map(key => caches.delete(key))
@@ -51,12 +53,13 @@ self.addEventListener('fetch', event => {
       }
       return response;
     }).catch(async () => {
-      const cached = await caches.match(request);
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
 
       if (cached) return cached;
 
       if (request.mode === 'navigate') {
-        const page = await caches.match('./index.html');
+        const page = await cache.match('./index.html');
         if (page) return page;
       }
 
